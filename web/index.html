@@ -43,14 +43,16 @@
       <div class="side-label">Recents</div>
       <div class="recent" id="recentList"></div>
 
-      <div class="user" id="userBox">
-        <div class="avatar guest" id="userAvatar">G</div>
-        <div class="lbl user-text">
-          <div class="user-name" id="userName">Guest</div>
-          <div class="user-sub dim" id="userSub">Not signed in</div>
-        </div>
-        <button class="user-action lbl" id="userAction" type="button">Log in</button>
-      </div>
+      <label class="lang-box lbl">
+        <span class="dim">Language</span>
+        <select id="langSelect" aria-label="Preferred language">
+          <option value="auto">Auto-detect</option>
+          <option value="en">English</option>
+          <option value="ms">Bahasa Melayu</option>
+          <option value="zh">中文</option>
+          <option value="ta">தமிழ்</option>
+        </select>
+      </label>
     </aside>
 
     <main class="main" id="main" data-mode="home">
@@ -63,7 +65,7 @@
         <div class="composer-wrap">
           <div class="hero-badge" id="heroLogo"><img src="/assets/logo-512.png" alt="TownhallGPT logo" class="hero-logo"></div>
           <h1 class="hero" id="hero">Tell me your problem!</h1>
-          <p class="hero-sub dim" id="heroSub">Describe it in your own words. I'll find who's in charge, file the report and keep you updated.</p>
+          <p class="hero-sub dim" id="heroSub">Describe it in your own words, in English, Bahasa Melayu, 中文 or தமிழ். I'll find who's in charge, file the report and keep you updated.</p>
 
           <div class="voice-bar" id="voiceBar" hidden>
             <img src="/assets/mic-96.png" alt="" class="voice-mic">
@@ -80,11 +82,10 @@
                   <label class="menu-item" role="menuitem" tabindex="0"><svg class="ico"><use href="#i-clip"/></svg> Upload files
                     <input type="file" id="files" multiple accept="image/*,application/pdf,video/*" hidden>
                   </label>
-                  <button type="button" class="menu-item" role="menuitem" id="locBtn"><svg class="ico"><use href="#i-pin"/></svg> Use my location</button>
                 </div>
               </div>
 
-              <textarea id="input" rows="1" placeholder="Describe the problem" aria-label="Describe the problem"></textarea>
+              <textarea id="input" rows="1" placeholder="Describe the problem or ask a question" aria-label="Describe the problem or ask a question"></textarea>
 
               <div class="right-tools">
                 <button type="button" class="icon-btn" id="dictateBtn" title="Dictate" aria-label="Dictate"><img src="/assets/mic-96.png" alt="" class="mic-img"></button>
@@ -93,6 +94,7 @@
               </div>
             </div>
           </form>
+          <p class="demo-note dim">Demo, not an official government service. Never share your IC, bank or password details.</p>
 
           <div class="chips" id="chips"></div>
         </div>
@@ -129,9 +131,7 @@
       </div>
       <div class="search-tabs" id="searchTabs" role="tablist">
         <button type="button" class="stab active" data-tab="all">All</button>
-        <button type="button" class="stab" data-tab="reports">Reports</button>
-        <button type="button" class="stab" data-tab="officers">Officers</button>
-        <button type="button" class="stab" data-tab="issues">Issue types</button>
+        <button type="button" class="stab" data-tab="chats">Chats</button>
       </div>
       <div class="search-results" id="searchResults"></div>
       <div class="search-foot">
@@ -140,25 +140,6 @@
         <span>Open <kbd>Enter</kbd></span>
       </div>
     </div>
-  </div>
-
-  <!-- Log in / Sign up -->
-  <div class="auth-overlay" id="authOverlay" hidden>
-    <div class="auth-backdrop" id="authBackdrop"></div>
-    <form class="auth-modal" id="authForm" role="dialog" aria-modal="true" aria-labelledby="authTitle" novalidate>
-      <button type="button" class="search-close auth-close" id="authClose" aria-label="Close"><svg class="ico"><use href="#i-close"/></svg></button>
-      <img src="/assets/logo-128.png" alt="" class="auth-logo">
-      <h2 id="authTitle">Log in</h2>
-      <p class="dim" id="authSub">Log in to send reports and track them.</p>
-      <label class="field" id="nameField" hidden><span>Name</span><input id="authName" type="text" autocomplete="name"></label>
-      <label class="field"><span>Email</span><input id="authEmail" type="email" autocomplete="email"></label>
-      <label class="field"><span>Password</span><input id="authPass" type="password" autocomplete="current-password"></label>
-      <div class="auth-error" id="authError" role="alert"></div>
-      <button type="submit" class="btn primary auth-submit" id="authSubmit">Log in</button>
-      <p class="auth-switch dim"><span id="authSwitchText">New here?</span> <button type="button" class="linkbtn" id="authSwitch">Create an account</button></p>
-      <button type="button" class="linkbtn" id="authGuest">Continue as guest</button>
-      <p class="auth-note dim">Demo only. No real account is created.</p>
-    </form>
   </div>
 
   <div class="toast" id="toast" role="status" aria-live="polite"></div>

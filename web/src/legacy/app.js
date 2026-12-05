@@ -1,22 +1,38 @@
 (() => {
-  const { categories, divisions, seedReports, statusSteps, organization } = window.DB;
   const $ = (id) => document.getElementById(id);
   const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+  const api = window.THApi;
 
-  let reports = [];      // empty for guests; filled after login
-  let user = null;       // null = guest
-  let pendingConv = null; // chat waiting for the user to sign in before its report is sent
-  let draft = null;      // report being built in the current conversation
+  // Conversations live in sessionStorage so a reload keeps them (design.md §7).
+  // Each: { id, title, html, messages: [{role, text}], caseState }
+  const STORE_KEY = "thgpt.convs.v1";
+  const LANG_KEY = "thgpt.lang";
+  let convs = [];
+  let currentConv = null;
   let busy = false;
-  let files = [];        // attached file names
-  let lastLocation = "";
+  let files = [];        // attached file names (photo upload comes in Task 13)
   let voiceMode = false; // two-way spoken conversation
   let listening = null;  // active SpeechRecognition
-  let voiceDone = false; // set once a report is filed during a voice conversation
-  let convs = [];        // chat history, newest first: { id, title, html, draft }
-  let currentConv = null;
-  let convCount = 0;
+  let voiceDone = false;
+  let lang = "auto";     // preferred language: auto | en | ms | zh | ta
+
+  function persist() {
+    try {
+      sessionStorage.setItem(STORE_KEY, JSON.stringify({ convs, current: currentConv && currentConv.id }));
+    } catch (_) {}
+  }
+  function restore() {
+    try {
+      const s = JSON.parse(sessionStorage.getItem(STORE_KEY) || "null");
+      if (s && Array.isArray(s.convs)) {
+        convs = s.convs;
+        currentConv = convs.find((c) => c.id === s.current) || null;
+      }
+    } catch (_) {}
+    try { lang = localStorage.getItem(LANG_KEY) || "auto"; } catch (_) {}
+  }
+  const newId = () => "c" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
 
   // ---------- Views ----------
   function show(view) {
@@ -27,138 +43,77 @@
   }
 
   function resetHome() {
-    if (busy) { toast("Please wait, I'm still working on your report."); return; }
+    if (busy) { toast("Please wait, I'm still working on your message."); return; }
     stopVoice(); stopDictation();
     currentConv = null;
-    draft = null; files = []; lastLocation = "";
+    files = [];
     $("thread").innerHTML = "";
     renderAttached();
     $("input").value = "";
     syncComposer();
     $("main").dataset.mode = "home";
     renderLists();
+    persist();
     show("home");
   }
 
   // ---------- Chat history ----------
   function ensureConv(firstText) {
     if (currentConv) return;
-    currentConv = { id: "c" + (++convCount), title: firstText.length > 48 ? firstText.slice(0, 48) + "..." : firstText, html: "", draft: null };
+    currentConv = {
+      id: newId(),
+      title: firstText.length > 48 ? firstText.slice(0, 48) + "..." : firstText,
+      html: "", messages: [], caseState: api.emptyCaseState()
+    };
     convs.unshift(currentConv);
   }
   function saveConv() {
     if (!currentConv) return;
     currentConv.html = $("thread").innerHTML;
-    currentConv.draft = draft;
     renderLists();
+    persist();
   }
   function openConv(id) {
     const c = convs.find((x) => x.id === id);
     if (!c) return;
-    if (busy) { toast("Please wait, I'm still working on your report."); return; }
+    if (busy) { toast("Please wait, I'm still working on your message."); return; }
     stopVoice(); stopDictation();
     currentConv = c;
-    draft = c.draft; files = []; lastLocation = "";
+    files = [];
     $("thread").innerHTML = c.html;
     renderAttached();
     $("input").value = "";
     syncComposer();
     $("main").dataset.mode = "chat";
     renderLists();
+    persist();
     show("home");
     scrollEnd();
   }
-  function seedConvs() {
-    // Past chats that led to the two sample reports
-    return seedReports.slice().reverse().map((r) => {
-      const c = categories.find((x) => x.id === r.categoryId), d = divisions.find((x) => x.id === r.divisionId), o = d.officer;
-      const html =
-        '<div class="msg user">' + esc(r.text) + "</div>" +
-        '<div class="msg bot"><div class="bubble"><p>' + esc("Thanks. That sounds like " + c.label.toLowerCase() + " in " + d.name + ". I'll file it with " + organization.short + " now.") + '</p></div><img src="/assets/logo-128.png" alt="" class="spark sm"></div>' +
-        '<div class="msg bot"><div class="bubble"><div class="card"><h3>Report sent &middot; ' + esc(r.id) + '</h3>' +
-        '<p class="dim">You don\'t need to call or follow up. We\'ll message you here when something changes.</p>' +
-        '<dl class="kv"><dt>Sent to</dt><dd>' + esc(o.name) + ", " + esc(d.name) + ' Division</dd><dt>Unit</dt><dd>' + esc(c.unit) + '</dd></dl>' +
-        '<button class="btn primary" data-open="' + esc(r.id) + '">Track this report</button></div></div></div>';
-      return { id: "c" + (++convCount), title: c.label + " - " + r.location, html, draft: null };
-    });
-  }
 
   // ---------- Sidebar / lists ----------
-  const statusPill = (r) => {
-    const last = statusSteps.length - 1;
-    const cls = r.status >= last ? "done" : r.status === 0 ? "wait" : "";
-    return `<span class="pill ${cls}">${esc(statusSteps[r.status])}</span>`;
-  };
-  const catOf = (r) => categories.find((c) => c.id === r.categoryId);
-  const divOf = (r) => divisions.find((d) => d.id === r.divisionId);
-
-  function emptyReports() {
-    return user
-      ? '<div class="empty"><p>No reports yet.</p><p class="dim">When you report a problem, you can follow its progress here.</p></div>'
-      : '<div class="empty"><p>Log in to see and track your reports.</p><p class="dim">You can ask about schedules without an account.</p><button class="btn primary" data-auth="login">Log in</button><button class="btn" data-auth="signup">Create account</button></div>';
-  }
-
-  function renderUser() {
-    $("userAvatar").textContent = user ? user.name.charAt(0).toUpperCase() : "G";
-    $("userAvatar").classList.toggle("guest", !user);
-    $("userName").textContent = user ? user.name : "Guest";
-    $("userSub").textContent = user ? "Citizen account" : "Not signed in";
-    $("userAction").textContent = user ? "Log out" : "Log in";
-  }
-
   function renderLists() {
     $("recentList").innerHTML = convs.map((c) =>
       `<button data-conv="${esc(c.id)}" class="${c === currentConv ? "active" : ""}">${esc(c.title)}</button>`).join("");
-    $("reportList").innerHTML = !reports.length ? emptyReports() : reports.map((r) => `
-      <button class="report-item" data-open="${esc(r.id)}">
-        <div class="row"><strong>${esc(catOf(r).label)}</strong>${statusPill(r)}</div>
-        <div class="dim">${esc(r.location)} &middot; ${esc(r.id)} &middot; ${esc(r.filed)}</div>
-        <div class="mini-steps" aria-hidden="true">${statusSteps.map((s, i) => `<i class="${i <= r.status ? "on" : ""}"></i>`).join("")}</div>
-        <div class="latest">${esc(r.updates[r.updates.length - 1])}</div>
-      </button>`).join("");
-  }
-
-  function renderDetail(id) {
-    const r = reports.find((x) => x.id === id);
-    if (!r) return;
-    const d = divOf(r), c = catOf(r), o = d.officer;
-    $("detail").innerHTML = `
-      <button class="back" id="backBtn">&larr; My reports</button>
-      <div class="row"><h2>${esc(c.label)}</h2>${statusPill(r)}</div>
-      <p class="dim">${esc(r.id)} &middot; ${esc(r.location)} &middot; filed ${esc(r.filed)}</p>
-      <div class="steps">${statusSteps.map((s, i) =>
-        `<div class="step ${i <= r.status ? "on" : ""} ${i === r.status ? "now" : ""}"><i></i>${esc(s)}</div>`).join("")}</div>
-
-      <div class="card"><h3>Updates</h3>
-        <ul class="feed">${r.updates.slice().reverse().map((u, i) =>
-          `<li>${esc(u)}<small>${i === 0 ? "Latest" : ""}</small></li>`).join("")}</ul>
-      </div>
-
-      <div class="card"><h3>Handled by</h3>
-        <dl class="kv">
-          <dt>Organization</dt><dd>${esc(organization.name)}</dd>
-          <dt>Division</dt><dd>${esc(d.name)} &middot; ${esc(c.unit)}</dd>
-          <dt>Officer in charge</dt><dd>${esc(o.name)}, ${esc(o.title)}</dd>
-          <dt>Expected response</dt><dd>Within ${c.slaDays} day${c.slaDays > 1 ? "s" : ""}</dd>
-        </dl>
-      </div>
-      <div class="card"><h3>What you reported</h3><p>${esc(r.text)}</p></div>`;
-    $("backBtn").onclick = () => show("reports");
-    show("detail");
+    // Submitted cases (TH- refs) are tracked here from Task 10 onward.
+    $("reportList").innerHTML = '<div class="empty"><p>No reports yet.</p><p class="dim">When you submit a report in the chat, you will get a reference number (TH-...) and can follow its progress here. No account needed.</p></div>';
   }
 
   function renderAgency() {
     $("agency").innerHTML = `
-      <h2>${esc(organization.short)}</h2>
-      <p class="dim">${esc(organization.scope)}. This is the agency your reports are routed to in this demo.</p>
-      <div class="card"><h3>Divisions and officers in charge</h3>
-        <dl class="kv">${divisions.map((d) =>
-          `<dt>${esc(d.name)}</dt><dd>${esc(d.officer.name)}<br><span class="dim">${esc(d.officer.phone)}</span></dd>`).join("")}</dl>
+      <h2>Who handles this?</h2>
+      <p class="dim">Tell TownhallGPT what's wrong and where. It works out which body is responsible: a federal agency, a state body, your local council or a utility, anywhere in Malaysia.</p>
+      <div class="card"><h3>Examples</h3>
+        <dl class="kv">
+          <dt>Pothole on a town road</dt><dd>Your local council (for example MBPJ in Petaling Jaya, DBKL in Kuala Lumpur)</dd>
+          <dt>Pothole on a federal road</dt><dd>JKR (Public Works Department)</dd>
+          <dt>No water supply</dt><dd>Your state water operator</dd>
+          <dt>Uncollected rubbish</dt><dd>SWCorp or your local council, depending on the state</dd>
+          <dt>Power outage</dt><dd>TNB, SESB or Sarawak Energy</dd>
+          <dt>Overpricing</dt><dd>KPDN</dd>
+        </dl>
       </div>
-      <div class="card"><h3>Issue types</h3>
-        <dl class="kv">${categories.map((c) =>
-          `<dt>${esc(c.label)}</dt><dd>${esc(c.unit)}<br><span class="dim">Response target: ${c.slaDays} day(s)</span></dd>`).join("")}</dl>
-      </div>`;
+      <p class="dim">Demo. Not an official government service.</p>`;
   }
 
   // ---------- Conversation ----------
@@ -174,50 +129,47 @@
     return el;
   }
 
-  const detect = (text, list, getWords) => {
-    const t = text.toLowerCase();
-    return list.find((item) => getWords(item).some((w) => t.includes(w)));
-  };
-
-  function askMissing(el) {
-    // With el, chips are appended to that assistant message. Without it, a new message is added.
-    const out = (text, chips, spoken) => {
-      if (el) el.querySelector(".bubble").insertAdjacentHTML("beforeend", chips);
-      else addMsg("bot", "<p>" + text + "</p>" + chips, spoken);
-    };
-    if (!draft.categoryId) {
-      out("What kind of problem is it?", `<div class="chips inline">${categories.map((c) =>
-        `<button class="chip" data-cat="${c.id}">${esc(c.label)}</button>`).join("")}</div>`, "What kind of problem is it? For example pothole, blocked drain, road sign, bridge, or landslide.");
-      return true;
-    }
-    if (!draft.divisionId) {
-      out('Which area is it in? You can also use "Use my location" in the + menu.', `<div class="chips inline">${divisions.map((d) =>
-        `<button class="chip" data-div="${d.id}">${esc(d.name)}</button>`).join("")}</div>`, "Which area is it in? For example Kuching, Miri, Sibu, or Bintulu.");
-      return true;
-    }
-    return false;
-  }
-
   const SPARK_DONE = '<img src="/assets/logo-128.png" alt="" class="spark sm">';
   const scrollEnd = () => { $("thread").scrollTop = $("thread").scrollHeight; };
 
-  // Assistant reply that streams in word by word
-  async function say(text, spoken) {
-    const el = addMsg("bot", "<p></p>", spoken || text);
-    const p = el.querySelector("p");
+  // Minimal, safe markdown for model replies: escape first, then **bold** and "- " bullets.
+  function md(text) {
+    const lines = esc(text).split("\n");
+    let html = "", inList = false;
+    for (const raw of lines) {
+      const line = raw.replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>");
+      const m = line.match(/^\s*(?:[-*•]|\d+\.)\s+(.*)$/);
+      if (m) { if (!inList) { html += "<ul>"; inList = true; } html += "<li>" + m[1] + "</li>"; continue; }
+      if (inList) { html += "</ul>"; inList = false; }
+      html += line.trim() ? "<p>" + line + "</p>" : "";
+    }
+    if (inList) html += "</ul>";
+    return html;
+  }
+  const plain = (text) => text.replace(/\*\*/g, "").replace(/^\s*[-*•]\s+/gm, "");
+
+  // Assistant reply that streams in word by word, then renders as formatted text
+  async function say(text) {
+    const el = addMsg("bot", '<div class="reply streaming"></div>', plain(text));
+    const box = el.querySelector(".reply");
     const words = text.split(" ");
     const step = reduceMotion() ? 0 : 28;
-    for (let i = 0; i < words.length; i++) {
-      p.textContent = words.slice(0, i + 1).join(" ");
-      scrollEnd();
-      if (step) await wait(step);
+    if (step) {
+      for (let i = 0; i < words.length; i++) {
+        box.textContent = plain(words.slice(0, i + 1).join(" "));
+        scrollEnd();
+        await wait(step);
+      }
     }
+    box.classList.remove("streaming");
+    box.innerHTML = md(text);
     el.insertAdjacentHTML("beforeend", SPARK_DONE);
+    scrollEnd();
     saveConv();
     return el;
   }
 
-  // Animated "thinking" indicator shown while the mock API is working
+  // Animated "thinking" indicator shown while the API is working
   function addLoading() {
     const el = document.createElement("div");
     el.className = "msg bot";
@@ -225,142 +177,57 @@
     $("thread").appendChild(el);
     scrollEnd();
     const label = el.querySelector(".think-label");
-    const phrases = ["Reading your message", "Checking " + organization.short + " records", "Working out who's in charge"];
+    const phrases = ["Reading your message", "Checking which agency is responsible", "Working out what to ask next"];
     let n = 0;
     const timer = setInterval(() => { label.textContent = phrases[n++ % phrases.length]; }, 1100);
     el.stop = () => { clearInterval(timer); el.remove(); };
     return el;
   }
 
-  // A report needs an account. Information requests never reach this point.
-  function proceed() {
-    if (user) file(); else gate();
-  }
-  async function gate() {
-    pendingConv = currentConv;
-    const el = await say("I have what I need. To send this to the officer and let you track it, please log in or create an account. Asking about schedules never needs one.");
-    el.querySelector(".bubble").insertAdjacentHTML("beforeend", '<div class="chips inline"><button class="chip" data-auth="login">Log in</button><button class="chip" data-auth="signup">Create account</button></div>');
+  // Send the conversation to the API. The last message in currentConv.messages is the user's.
+  async function ask() {
+    busy = true;
+    const loader = addLoading();
+    let res;
+    try {
+      res = await api.chat({ messages: currentConv.messages, caseState: currentConv.caseState, preferredLanguage: lang });
+    } catch (err) {
+      loader.stop();
+      busy = false;
+      addMsg("bot", '<p class="dim">Sorry, I couldn\'t reach the assistant just now.</p><div class="chips inline"><button class="chip" data-retry="1">Retry</button></div>',
+        "Sorry, I couldn't reach the assistant just now.");
+      if (voiceMode) stopVoice();
+      return;
+    }
+    loader.stop();
+    currentConv.caseState = res.caseState || currentConv.caseState;
+    currentConv.messages.push({ role: "assistant", text: res.reply });
+    await say(res.reply);
+    busy = false;
     saveConv();
   }
 
   async function handleText(text) {
     if (busy) return;
-    busy = true;
     $("main").dataset.mode = "chat";
     ensureConv(text);
-    addMsg("user", text + (files.length ? `\nAttached: ${files.join(", ")}` : ""));
-    const loader = addLoading();
-
-    let res;
-    try {
-      res = await window.MockChat.send({ message: text, draft, reports, lastLocation, user, topic: currentConv && currentConv.topic });
-    } catch (err) {
-      res = { intent: "chat", reply: "Sorry, something went wrong on my side. Please try again." };
-    }
-    loader.stop();
-    if (currentConv) currentConv.topic = res.topic || null;
-
-    if (res.intent !== "report") {
-      const info = await say(res.reply);
-      if (res.chips && res.chips.length) {
-        info.querySelector(".bubble").insertAdjacentHTML("beforeend", '<div class="chips inline">' + res.chips.map((c) =>
-          '<button class="chip" data-say="' + esc(c.say) + '">' + esc(c.label) + "</button>").join("") + "</div>");
-      }
-      busy = false;
-      saveConv();
-      return;
-    }
-
-    if (!draft) draft = { text, categoryId: null, divisionId: null, location: "" };
-    else draft.text += " " + text;
-    if (res.categoryId && !draft.categoryId) draft.categoryId = res.categoryId;
-    if (res.divisionId && !draft.divisionId) draft.divisionId = res.divisionId;
-    if (!draft.location) {
-      const m = text.match(/\b(?:in|at|near|di|berhampiran)\s+([^.,!?]{3,40})/i);
-      if (m) draft.location = m[1].trim();
-    }
-
-    const el = await say(res.reply);
-    busy = false;
-    const needMore = askMissing(el);
-    saveConv();
-    if (!needMore) proceed();
-  }
-
-  function pick(kind, id) {
-    if (!draft || busy) return;
-    if (kind === "cat") draft.categoryId = id;
-    else draft.divisionId = id;
-    const label = kind === "cat" ? categories.find((c) => c.id === id).label : divisions.find((d) => d.id === id).name;
-    addMsg("user", label);
-    const needMore = askMissing();
-    saveConv();
-    if (!needMore) proceed();
-  }
-
-  async function file() {
-    busy = true;
-    const c = categories.find((x) => x.id === draft.categoryId);
-    const d = divisions.find((x) => x.id === draft.divisionId);
-    const o = d.officer;
-    const id = "JKR-" + String(240340 + reports.length * 7);
-
-    const steps = [
-      ["Understanding your report", `Looks like: ${c.label}`],
-      ["Finding who's in charge", `${organization.short} \u00b7 ${d.name} Division \u00b7 ${c.unit}`],
-      ["Writing the formal report", "Location, description and photo attached"],
-      ["Sending to the officer", `${o.name} (${o.title})`]
-    ];
-    const el = addMsg("bot", `Got it. I'll handle this for you.<ul class="pipeline">${steps.map((s) =>
-      `<li><span class="dot"></span><span>${esc(s[0])}<small></small></span></li>`).join("")}</ul>`, "Got it. I will handle this for you.");
-    const items = el.querySelectorAll(".pipeline li");
-    for (let i = 0; i < items.length; i++) {
-      items[i].classList.add("active");
-      await wait(900);
-      items[i].classList.replace("active", "done");
-      items[i].querySelector("small").textContent = steps[i][1];
-      $("thread").scrollTop = $("thread").scrollHeight;
-    }
-
-    const report = {
-      id, categoryId: c.id, divisionId: d.id,
-      location: draft.location || `${d.name} area`,
-      text: draft.text + (files.length ? ` (attached: ${files.join(", ")})` : ""),
-      filed: "Just now", status: 0,
-      updates: ["Report received and logged"]
-    };
-    reports.unshift(report);
-    voiceDone = true;
-    renderLists();
-
-    addMsg("bot", `
-      <div class="card">
-        <h3>Report sent &middot; ${esc(id)}</h3>
-        <p class="dim">You don't need to call or follow up. We'll message you here when something changes.</p>
-        <dl class="kv">
-          <dt>Sent to</dt><dd>${esc(o.name)}, ${esc(d.name)} Division</dd>
-          <dt>Unit</dt><dd>${esc(c.unit)}</dd>
-          <dt>Expected response</dt><dd>Within ${c.slaDays} day${c.slaDays > 1 ? "s" : ""}</dd>
-        </dl>
-        <button class="btn primary" data-open="${esc(id)}">Track this report</button>
-        <button class="btn" id="againBtn">Report another issue</button>
-      </div>`, `Your report is sent. Ticket ${id}, sent to ${o.name} at the ${d.name} division. I will keep you updated here.`);
-    if (currentConv) currentConv.title = c.label + " - " + report.location;
-    draft = null; files = []; lastLocation = "";
+    const full = text + (files.length ? `\nAttached: ${files.join(", ")}` : "");
+    addMsg("user", full);
+    currentConv.messages.push({ role: "user", text: full });
+    files = [];
     renderAttached();
-    busy = false;
-    saveConv();
-
-    // Demo only: simulate the agency acknowledging the report
-    setTimeout(() => advance(report, 1, `Assigned to ${o.name} (${c.unit})`), 7000);
+    // Keep under the API's 40-message cap: drop the oldest turns, starting the window on a user message
+    while (currentConv.messages.length > 39) currentConv.messages.splice(0, 2);
+    await ask();
   }
 
-  function advance(report, status, message) {
-    report.status = status;
-    report.updates.push(message);
-    renderLists();
-    toast(`${report.id}: ${message}`);
-    if (!$("view-detail").hidden && $("detail").innerHTML.includes(report.id)) renderDetail(report.id);
+  function retry(btn) {
+    if (busy || !currentConv) return;
+    const last = currentConv.messages[currentConv.messages.length - 1];
+    if (!last || last.role !== "user") return;
+    const msg = btn.closest(".msg");
+    if (msg) msg.remove();
+    ask();
   }
 
   let toastTimer;
@@ -373,14 +240,23 @@
   }
 
   // ---------- Wiring ----------
+  // Demo openers from design.md §10 (scenarios A, B, C and the backup)
   const suggestions = [
-    ["", "There's a pothole on my road in Kuching"],
-    ["", "A drain is blocked and flooding the road in Miri"],
-    ["", "A road sign is damaged near Sibu"],
-    ["", "A tree has fallen across the road in Bintulu"],
-    ["", "When does the garbage truck come in Miri?"]
+    ["", "There's a huge pothole on Jalan SS2/24 near the SS2 morning market in PJ"],
+    ["", "Bila lori sampah datang ke Taman Tun Dr Ismail?"],
+    ["", "No water in my house in Bayan Lepas since 6am"],
+    ["", "Lampu jalan rosak di Jalan Tun Razak sejak seminggu"],
+    ["", "Kedai ni jual minyak masak lebih mahal dari harga kawalan"]
   ];
   $("chips").innerHTML = suggestions.map((s, i) => `<button class="chip" data-sug="${i}">${esc(s[1])}</button>`).join("");
+
+  // ----- Language -----
+  const SPEECH_LANG = { auto: "en-MY", en: "en-MY", ms: "ms-MY", zh: "zh-CN", ta: "ta-MY" };
+  $("langSelect").value = lang;
+  $("langSelect").addEventListener("change", (e) => {
+    lang = e.target.value;
+    try { localStorage.setItem(LANG_KEY, lang); } catch (_) {}
+  });
 
   // ----- Composer -----
   const input = $("input");
@@ -415,7 +291,7 @@
   function renderAttached() {
     const a = $("attached");
     a.innerHTML = files.map((f, i) => `<span class="file-tag">${esc(f)}<button type="button" data-rm="${i}" aria-label="Remove ${esc(f)}">×</button></span>`).join("")
-      + (lastLocation ? `<span class="file-tag">${esc(divisions.find((d) => d.id === lastLocation).name)}<button type="button" data-rm="loc" aria-label="Remove location">×</button></span>` : "");
+      ;
   }
 
   // + menu
@@ -432,13 +308,6 @@
     renderAttached();
     toggleMenu(false);
   });
-  $("locBtn").addEventListener("click", () => {
-    // Demo only: pretend GPS resolved to Kuching
-    lastLocation = "kuching";
-    renderAttached();
-    toggleMenu(false);
-    toast("Location set to Kuching (demo)");
-  });
 
   // ----- Speech -----
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
@@ -447,7 +316,7 @@
   function makeRecognizer(continuous) {
     if (!SR) { toast("Speech input isn't supported in this browser. Try Chrome or Edge."); return null; }
     const r = new SR();
-    r.lang = "en-MY";
+    r.lang = SPEECH_LANG[lang] || "en-MY";
     r.interimResults = true;
     r.continuous = continuous;
     return r;
@@ -487,7 +356,7 @@
     if (!canSpeak) return;
     speechSynthesis.cancel();
     const u = new SpeechSynthesisUtterance(text);
-    u.lang = "en-GB";
+    u.lang = lang === "auto" || lang === "en" ? "en-GB" : SPEECH_LANG[lang];
     u.onstart = () => setVoiceState("Speaking…");
     u.onend = () => { if (voiceMode && !busy) { if (voiceDone) stopVoice(); else listen(); } };
     speechSynthesis.speak(u);
@@ -515,7 +384,7 @@
     voiceMode = true; voiceDone = false;
     $("voiceBar").hidden = false;
     $("voiceBtn").classList.add("on");
-    if (!draft) {
+    if (!currentConv) {
       $("main").dataset.mode = "chat";
       addMsg("bot", "I'm listening. Tell me your problem.", "I'm listening. Tell me your problem.");
     }
@@ -543,15 +412,11 @@
     const q = sInput.value.trim().toLowerCase();
     const has = (...t) => !q || t.join(" ").toLowerCase().includes(q);
     const out = [];
-    if (sTab === "all" || sTab === "reports")
-      reports.filter((r) => has(r.id, r.location, r.text, catOf(r).label)).forEach((r) =>
-        out.push({ group: "Reports", label: catOf(r).label + " - " + r.location, hint: r.id, run: () => renderDetail(r.id) }));
-    if (sTab === "all" || sTab === "officers")
-      divisions.filter((d) => has(d.name, d.officer.name, d.officer.title)).forEach((d) =>
-        out.push({ group: "Officers", label: d.officer.name, hint: d.name + " Division", run: () => { renderAgency(); show("agency"); } }));
-    if (sTab === "all" || sTab === "issues")
-      categories.filter((c) => has(c.label, c.unit)).forEach((c) =>
-        out.push({ group: "Issue types", label: c.label, hint: c.unit, run: () => { renderAgency(); show("agency"); } }));
+    if (sTab === "all" || sTab === "chats")
+      convs.filter((c) => has(c.title, ...(c.messages || []).map((m) => m.text))).forEach((c) =>
+        out.push({ group: "Chats", label: c.title, hint: "", run: () => openConv(c.id) }));
+    if (sTab === "all" && has("who handles this", "agency", "agencies"))
+      out.push({ group: "Pages", label: "Who handles this?", hint: "", run: () => { renderAgency(); show("agency"); } });
     if ((sTab === "all") && has("new report", "new", "report a problem"))
       out.push({ group: "Actions", label: "New report", hint: "", run: () => resetHome() });
     return out;
@@ -652,71 +517,6 @@
     } else if (e.key === "Enter") { e.preventDefault(); runSearchItem(sSel); }
   });
 
-  // ----- Guest / account (mock) -----
-  let authMode = "login";
-  function setAuthMode(mode) {
-    authMode = mode;
-    const login = mode === "login";
-    $("authTitle").textContent = login ? "Log in" : "Create account";
-    $("authSub").textContent = login ? "Log in to send reports and track them." : "Sign up to send reports and track them.";
-    $("nameField").hidden = login;
-    $("authSubmit").textContent = login ? "Log in" : "Create account";
-    $("authSwitchText").textContent = login ? "New here?" : "Already have an account?";
-    $("authSwitch").textContent = login ? "Create an account" : "Log in";
-    $("authPass").autocomplete = login ? "current-password" : "new-password";
-    $("authError").textContent = "";
-    if (login) { if (!$("authEmail").value) $("authEmail").value = "ali@example.com"; if (!$("authPass").value) $("authPass").value = "demo123"; }
-  }
-  function openAuth(mode) {
-    setAuthMode(mode === "signup" ? "signup" : "login");
-    $("authOverlay").hidden = false;
-    (authMode === "signup" ? $("authName") : $("authEmail")).focus();
-  }
-  function closeAuth() { $("authOverlay").hidden = true; }
-  function onAuthSuccess(u) {
-    user = u;
-    if (u.seed) { reports = seedReports.map((r) => ({ ...r })); convs = convs.concat(seedConvs()); }
-    else reports = [];
-    renderUser();
-    renderLists();
-    toast("Signed in as " + u.name);
-    if (pendingConv && pendingConv === currentConv && draft && draft.categoryId && draft.divisionId) {
-      pendingConv = null;
-      (async () => { await say("Thanks, you're signed in. Sending your report now."); file(); })();
-    }
-  }
-  function logout() {
-    if (busy) { toast("Please wait, I'm still working on your report."); return; }
-    user = null; reports = []; convs = []; currentConv = null; pendingConv = null; draft = null;
-    renderUser();
-    resetHome();
-    toast("Logged out");
-  }
-  $("authForm").addEventListener("submit", async (e) => {
-    e.preventDefault();
-    const name = $("authName").value.trim(), email = $("authEmail").value.trim(), pass = $("authPass").value;
-    let err = "";
-    if (authMode === "signup" && !name) err = "Please enter your name.";
-    else if (!/^\S+@\S+\.\S+$/.test(email)) err = "Enter a valid email address.";
-    else if (pass.length < 6) err = "Password must be at least 6 characters.";
-    $("authError").textContent = err;
-    if (err) return;
-    const btn = $("authSubmit"), label = btn.textContent;
-    btn.disabled = true; btn.textContent = "Please wait...";
-    await wait(700);
-    btn.disabled = false; btn.textContent = label;
-    const local = email.split("@")[0];
-    closeAuth();
-    onAuthSuccess(authMode === "login" ? { name: local.charAt(0).toUpperCase() + local.slice(1), seed: true } : { name, seed: false });
-  });
-  $("authSwitch").addEventListener("click", () => setAuthMode(authMode === "login" ? "signup" : "login"));
-  $("authClose").addEventListener("click", closeAuth);
-  $("authGuest").addEventListener("click", closeAuth);
-  $("authBackdrop").addEventListener("click", closeAuth);
-  document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("authOverlay").hidden) closeAuth(); });
-  $("userAction").addEventListener("click", () => (user ? logout() : openAuth("login")));
-  $("userAvatar").addEventListener("click", () => { if (!user) openAuth("login"); });
-
   // Collapse / expand sidebar (desktop collapses to an icon strip, mobile slides it away)
   const sidebar = $("sidebar");
   const isMobile = () => window.matchMedia("(max-width: 800px)").matches;
@@ -735,23 +535,20 @@
   document.addEventListener("click", (e) => {
     const t = e.target.closest("button");
     if (!t) return;
-    if (t.dataset.auth) openAuth(t.dataset.auth);
+    if (t.dataset.retry) retry(t);
     else if (t.dataset.say) { input.value = t.dataset.say; $("composer").requestSubmit(); }
     else if (t.dataset.conv) openConv(t.dataset.conv);
-    else if (t.dataset.rm) { if (t.dataset.rm === "loc") lastLocation = ""; else files.splice(+t.dataset.rm, 1); renderAttached(); }
+    else if (t.dataset.rm) { files.splice(+t.dataset.rm, 1); renderAttached(); }
     else if (t.dataset.sug) { input.value = suggestions[t.dataset.sug][1]; $("composer").requestSubmit(); }
-    else if (t.dataset.cat) pick("cat", t.dataset.cat);
-    else if (t.dataset.div) pick("div", t.dataset.div);
-    else if (t.dataset.open) renderDetail(t.dataset.open);
-    else if (t.id === "againBtn") resetHome();
     else if (t.dataset.view === "home") resetHome();
     else if (t.dataset.view === "reports") show("reports");
     else if (t.dataset.view === "agency") { renderAgency(); show("agency"); }
   });
 
-  renderUser();
+  restore();
+  $("langSelect").value = lang;
   renderLists();
   syncComposer();
-  show("home");
+  if (currentConv) openConv(currentConv.id); else show("home");
 })();
 

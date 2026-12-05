@@ -233,16 +233,19 @@ A completed complaint is about 8 turns × about 1.4 Converse calls, with about 4
 
 ## 7. Frontend
 
-- **Chat (`/`):** header (logo text "TownHall GPT", language dropdown Auto/EN/BM/中文/தமிழ், Track link), message list, inline cards, composer (textarea, photo button, send), example chips (from PartyRock: "When does the garbage truck come to TTDI?", "Lampu jalan rosak di Jalan Tun Razak sejak seminggu", "Big pothole on SS2 near the PJ market"), and a "New report" reset. History and `caseState` persist in `sessionStorage`.
-- **Cards:**
+**Stack (changed 5 Dec):** the teammate's prototype UI, built with Vite + vanilla TypeScript, replaces the planned React + Tailwind SPA. The legacy behaviour is in `web/src/legacy/app.js` (one IIFE). `web/src/api.ts` is the typed client (`window.THApi`) using the shared types from `api/src/shared/types.ts` through the `@shared` alias. A React port is deferred until after the competition. Conventions: interactive elements inside the chat use `data-*` attributes and one delegated click handler (threads are restored from `innerHTML`), all dynamic text goes through `esc()`, and there are no emojis.
+
+- **Chat (home view):** sidebar (New, Search, My reports, Who handles this?, Recents, language selector Auto/EN/BM/中文/தமிழ்), message thread, streamed replies with safe markdown, a "Thinking" indicator, composer (+ menu for photos, dictation, voice conversation), demo openers from §10, a demo note under the composer, and Retry on error. Each conversation keeps its `messages` and `caseState` in `sessionStorage`.
+- **Cards** (Task 9, rendered inside assistant messages with the existing `.card`, `.kv`, `.chips` and `.pill` classes):
   - EmergencyBanner: red, tap to call
   - AgencyCard: name, level badge, reason, contact chips, Verified/Suggested badge
   - ConfirmCard: bullet summary, photo thumbnails, agency, optional contact fields, Submit/Edit
   - InfoCard: schedule table, "Sample schedule" tag, follow-up button
-  - SubmittedCard: ref (copy button), agency, next steps, Track button, DEMO label
-- **Track:** ref input, recent refs (localStorage), timeline (vertical steps with time and notes), polls every 10 s.
-- **Agency Inbox (`/agency`):** agency dropdown (only agencies with cases first), table, detail drawer with photos, status buttons plus a note, "Demo agency view" banner.
-- **Style:** Tailwind, a neutral civic palette (deep teal, warm accent), system fonts. **No government crests, logos or Jata Negara** (we must not impersonate agencies). The footer shows the demo disclaimer.
+  - SubmittedCard: the `.pipeline` animation ending with the routed agency, then the ref (copy button), agency, next steps, Track button and DEMO label
+- **Track = "My reports" view:** ref input, recent refs (localStorage), list with status pills and progress, and a detail view with the timeline (`.steps`), events (`.feed`) and "Handled by" (agency, never an officer). Polls every 10 s.
+- **Who handles this?:** agency directory from `GET /api/agencies` (Day 3). Until then, static examples with no contacts.
+- **Agency Inbox:** a new `agency-inbox` view (Task 12) with an agency picker, a case list, a detail panel, status buttons with a note and a "Demo agency view" banner.
+- **Style:** the teammate's dark theme (tokens in `styles.css` `:root`, Source Serif 4 + Inter, accent `#CF7B59`) and their own question-mark logo. **No government crests, logos or Jata Negara.** Everything is labelled as a demo.
 
 ## 8. Infra (CDK, `infra/lib/stack.ts`)
 `TownhallGptStack` in `ap-southeast-5`:

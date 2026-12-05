@@ -36,10 +36,11 @@ Builder: solo, using Claude Code. Spec: `requirements.md`, `design.md`.
   - `local.ts` dev server. Test locally in EN and BM, plus one emergency message
   - _Requirements: 1.2–1.6, 2.1, 2.2, 12.2, 13.1_
 
-- [ ] 5. Chat UI v1 and deploy (≈2 h)
-  - ChatPage: 4-language greeting, message list, typing indicator, composer, example chips, language dropdown, New report, sessionStorage persistence, Retry on error, demo footer
-  - Mobile-first layout; check at 360 px and on desktop
-  - `npm run deploy`
+- [x] 5. Wire the teammate's chat UI to the API and deploy (≈2 h)
+  - The teammate's UI (`web/`, Vite + vanilla TS) replaces the planned React ChatPage. `web/src/api.ts` (typed client, `window.THApi`) calls `POST /api/chat` from `handleText` in `web/src/legacy/app.js`
+  - Removed: keyword mock (`mock-api.js`, `data.js`, `data-garbage.js`), login gate, auth modal, user block, made-up officers, seed reports, fake "Use my location"
+  - Added: per-conversation `messages` + `caseState` in sessionStorage, language dropdown (also sets dictation/voice language), demo note under the composer, Retry on errors, safe markdown rendering of replies, demo openers from design.md §10
+  - Checked at 360 px and on desktop; `npm run deploy`
   - _Requirements: 1.1, 1.3, 10.4, 11.1, 11.3_
 
 **✅ Day 1 demo-ready checkpoint:** on the **live CloudFront URL**, you can chat with TownHall GPT in English and BM. It asks follow-up questions one at a time, names an agency (from the prompt directory, as in PartyRock), and answers an emergency message with 999. *This already counts as a valid submission if everything after it fails.*
@@ -68,7 +69,7 @@ Builder: solo, using Claude Code. Spec: `requirements.md`, `design.md`.
   - Return `{reply, blocks, caseState}`. Test the 3 demo openers locally
   - _Requirements: 2.1–2.3, 3.1–3.5, 4.1, 4.4, 4.5, 10.1, 10.2, 13.2, 13.3_
 
-- [ ] 9. Cards UI (≈2 h)
+- [ ] 9. Cards UI (≈2 h). Render `blocks` inside the chat with the existing `.card`/`.kv`/`.chips`/`.pill` classes and `data-*` handlers (chats are restored from innerHTML)
   - EmergencyBanner (tel: links), AgencyCard (level badge, reason, contact chips, Verified/Suggested), ConfirmCard (Submit/Edit, optional contact fields, typed-"yes" → Submit)
   - Not-applicable state for family matters (Legal Aid + JKM card, no Submit)
   - _Requirements: 2.3, 3.5, 4.7, 5.1, 5.2, 10.3_
@@ -76,8 +77,8 @@ Builder: solo, using Claude Code. Spec: `requirements.md`, `design.md`.
 - [ ] 10. Cases, submission and tracking (≈2–3 h)
   - `ref.ts` (`TH-YYYYMMDD-XXXX`, MYT, conditional put), `store.ts` (DynamoDB with an in-memory fallback), `status.ts` (lazy RECEIVED)
   - `POST /api/cases`, `GET /api/cases/{ref}`; SUBMITTED and ROUTED events
-  - SubmittedCard (4-language templates, copy ref, Track button, DEMO label)
-  - TrackPage: ref input, recent refs (localStorage), timeline, 10 s polling, not-found state
+  - SubmittedCard (4-language templates, copy ref, Track button, DEMO label). Reuse the teammate's `.pipeline` animation, ending with the **routed agency name** (never an officer)
+  - Track = the "My reports" view (+ detail view with `.steps`/`.feed`): ref input, recent refs (localStorage), timeline, 10 s polling, not-found state
   - Unit tests: ref format, lazy status
   - `npm run deploy`
   - _Requirements: 5.3–5.6, 6.1–6.7_

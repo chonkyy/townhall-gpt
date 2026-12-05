@@ -1,0 +1,45 @@
+// Typed client for the TownHall GPT API. Exposed to the legacy app.js as window.THApi.
+import type { ApiError, ChatRequest, ChatResponse } from "@shared/types";
+import { emptyCaseState } from "@shared/types";
+
+export class ApiCallError extends Error {
+  constructor(public status: number, public code: string, message: string) {
+    super(message);
+  }
+}
+
+async function call<T>(method: string, path: string, body?: unknown, timeoutMs = 30_000): Promise<T> {
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), timeoutMs);
+  try {
+    const res = await fetch(path, {
+      method,
+      headers: body ? { "content-type": "application/json" } : undefined,
+      body: body ? JSON.stringify(body) : undefined,
+      signal: ctrl.signal,
+    });
+    const data = await res.json().catch(() => null);
+    if (!res.ok) {
+      const e = (data as ApiError | null)?.error;
+      throw new ApiCallError(res.status, e?.code ?? "http_error", e?.message ?? `Request failed (${res.status})`);
+    }
+    return data as T;
+  } catch (err) {
+    if (err instanceof ApiCallError) throw err;
+    throw new ApiCallError(0, "network", (err as Error).name === "AbortError" ? "The request timed out" : "Network error");
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+export const THApi = {
+  chat: (req: ChatRequest) => call<ChatResponse>("POST", "/api/chat", req),
+  health: () => call<{ ok: boolean; model: string; version: string }>("GET", "/api/health"),
+  emptyCaseState,
+};
+
+declare global {
+  interface Window {
+    THApi: typeof THApi;
+  }
+}
