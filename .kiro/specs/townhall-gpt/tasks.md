@@ -8,20 +8,20 @@ Builder: solo, using Claude Code. Spec: `requirements.md`, `design.md`.
 
 ## Day 1: Sat 5 Dec (afternoon and evening). Riskiest infrastructure first
 
-- [ ] 1. AWS access check and model choice (≈1 h)
+- [x] 1. AWS access check and model choice (≈1 h)
   - Install the AWS CLI (`sudo pacman -S --needed aws-cli-v2`) and run `aws configure sso --profile thgpt` (start URL and SSO region from the sandbox email; default region `ap-southeast-5`)
   - Run `AWS_PROFILE=thgpt ./scripts/check-aws.sh`. Record the Haiku inference profile ID, a Nova fallback ID and any service FAILs in CLAUDE.md
   - If Claude isn't reachable: switch to Nova as the primary and note it in design.md §6.1
   - _Requirements: 12.1, 12.2, 13.1_
 
-- [ ] 2. Repo scaffold (≈1 h)
+- [x] 2. Repo scaffold (≈1 h)
   - `git init`, `.gitignore` (node_modules, dist, cdk.out, .env*, *.pem), npm workspaces `web`, `api`, `infra`
   - `web`: Vite + React + TS + Tailwind + react-router. `api`: TS, vitest, esbuild via CDK. `infra`: CDK v2 TS app
   - Root scripts: `dev`, `test`, `build`, `deploy`, `eval`
   - Create a **private** GitHub repo and push
   - _Requirements: 12.3, 12.4_
 
-- [ ] 3. CDK stack skeleton and first live deploy (≈2–3 h)
+- [x] 3. CDK stack skeleton and first live deploy (≈2–3 h)
   - Stack per design.md §8: Cases table + GSI, PhotoBucket, ApiFn, HttpApi (throttled), WebBucket + CloudFront (`/api/*` behaviour, SPA error responses), BucketDeployment, `AppUrl` output
   - ApiFn IAM: DynamoDB table, PhotoBucket, Bedrock foundation-model **and** inference-profile ARNs
   - `api/src/handler.ts` router with `GET /api/health`
@@ -29,7 +29,7 @@ Builder: solo, using Claude Code. Spec: `requirements.md`, `design.md`.
   - If bootstrap or IAM fails: follow the fallback in design.md §11 **now**, not on Day 3
   - _Requirements: 12.1, 12.4, 12.5, 12.6_
 
-- [ ] 4. Bedrock client and chat endpoint at PartyRock parity (≈2 h)
+- [x] 4. Bedrock client and chat endpoint at PartyRock parity (≈2 h)
   - `bedrock.ts`: Converse wrapper (model ID from env, temperature 0.3, maxTokens 700, 12 s timeout, retry once, then the fallback model, cachePoint if supported)
   - `systemPrompt.ts`: port the PartyRock prompt **verbatim for now**, directory included (tools come on Day 2)
   - `POST /api/chat` (stateless: messages + caseState + preferredLanguage), input caps (2,000 chars, 40 messages)
