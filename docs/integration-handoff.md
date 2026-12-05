@@ -1,0 +1,134 @@
+# Handoff: frontend ↔ Stage 2 integration
+
+**For:** the frontend teammate and their coding agent. Read this before changing anything in `web/`.
+**Last updated:** Sat 5 Dec 2026, 21:15 MYT (commit `585d68a`, "Scaffold workspaces").
+**Keep it current:** whoever changes the integration (moves files, changes the API contract, removes a feature) adds a line to the Change log at the bottom, in the same commit.
+
+> `CLAUDE.md` files are excluded by the repo owner's global git ignore, so they are **not in the repo**. This file is the shared source of truth. The project rules you would normally get from the root `CLAUDE.md` are copied in §6.
+
+---
+
+## 1. What happened
+
+Your prototype (`TownhallGPT-frontend/`) is now the frontend of the AWS CendekiAwan Stage 2 build. It keeps its look and most of its behaviour. It is being connected to a real backend: Amazon Bedrock (Claude Haiku) for the chat, deterministic routing to the right agency, and DynamoDB for cases.
+
+**Hard deadline:** 12:00 MYT, Tue 8 Dec. **Feature freeze:** 17:00, Mon 7 Dec.
+
+## 2. Where your files went
+
+| Before | Now |
+|---|---|
+| `index.html` | `web/index.html`: the four `<script>` tags were replaced by one `<script type="module" src="/src/main.ts">`; asset paths are now absolute (`/assets/...`) |
+| `styles.css` | `web/src/styles.css` (imported by `main.ts`) |
+| `app.js`, `data.js`, `data-garbage.js`, `mock-api.js` | `web/src/legacy/`, **unchanged** apart from `assets/` → `/assets/` in `app.js` |
+| `assets/*.png` | `web/public/assets/` (copied to the build as-is) |
+| `CLAUDE.md` | `web/CLAUDE.md` (local only, not committed), with an override note at the top |
+
+`web/src/main.ts` imports the legacy scripts in the old order (data → data-garbage → mock-api → app). They are still side-effect IIFEs sharing state through `window`. The UI was checked with a headless screenshot after the move and renders as before.
+
+## 3. How to run
+
+```bash
+npm install            # once, at the repo root
+npm run dev            # web on :5173 (Vite) + API on :3001; Vite proxies /api → :3001
+npm run build          # → web/dist (deployed by CDK to S3 + CloudFront)
+npm test               # API unit tests (no AWS calls)
+```
+Chat through the real API needs the owner's AWS login (`AWS_PROFILE=thgpt`). Without it, the UI still works on the mock.
+
+## 4. Decisions that override `web/CLAUDE.md`
+
+The Stage 2 spec (`.kiro/specs/townhall-gpt/design.md`) wins where it conflicts with your prototype's rules:
+
+| Your prototype | Stage 2 | Why |
+|---|---|---|
+| JKR Sarawak only, one organization | Nationwide, many agencies (federal, state, local council, utilities). Demo areas: KL, Petaling Jaya, Penang | Judging is about routing to the *right* agency |
+| Made-up officers with phone numbers and emails | **No invented contacts.** Contacts come only from verified data files in `api/src/data/`, each with a source URL | Invented numbers can belong to real people, and it looks like impersonating an agency |
+| Login gate before sending a report | **No accounts.** Cases are tracked by reference `TH-YYYYMMDD-XXXX`, stored in localStorage | Accounts are on the spec's "NOT building" list |
+| `JKR-24xxxx` tickets | `TH-YYYYMMDD-XXXX`, issued by the API | Same as above |
+| Citizen side only | An **Agency Inbox** view (demo) is in scope | Judges need to see the full loop |
+| Keyword mock (`mock-api.js`) | `POST /api/chat` (LLM collects details; **code** picks the agency) | The core of the submission |
+| English only | EN / BM / 中文 / தமிழ் replies; a language dropdown | Spec requirement |
+| No tests | API has unit tests (routing table etc.). The UI still has no automated tests | |
+
+**Unchanged and still your call:** the visual design (tokens, fonts, dark theme, logo rules, no emojis), the layout, the motion, search, chat history, dictation and voice. Voice stays in, but it won't be in the demo video.
+
+## 5. The integration seam
+
+The only place the UI talks to the "backend" is `handleText` in `web/src/legacy/app.js` (~line 256):
+```js
+res = await window.MockChat.send({ message, draft, reports, lastLocation, user, topic })
+```
+This will become:
+```ts
+const res: ChatResponse = await THApi.chat({ messages, caseState, preferredLanguage })
+// messages: [{ role: 'user'|'assistant', text }] (the full history of this conversation)
+// res = { reply: string, blocks: UIBlock[], caseState: CaseState }
+```
+The types are in **`api/src/shared/types.ts`**: `CaseState`, `UIBlock`, `ChatResponse`, `Case`, `RoutingResult`, `Status`. Web imports them through the `@shared/*` path alias. The API is stateless: each conversation keeps its own `messages` and `caseState` and sends them on every call (persisted in sessionStorage).
+
+`blocks` are cards the UI renders inside the chat:
+
+| Block `type` | Replaces in your UI |
+|---|---|
+| `emergency` | (new) red 999/997 banner with `tel:` links |
+| `agency_card` | the "Finding who's in charge" pipeline detail: agency name, level, reason, contact chips, Verified/Suggested |
+| `confirm_card` | (new) summary + Submit/Edit. Submit calls `POST /api/cases` |
+| `info_card` | your garbage-schedule reply (data now comes from the API, sample KL/PJ/Penang schedules) |
+| after submit | your "Report sent" card, showing the `TH-` ref and the agency instead of an officer |
+
+**Keep these conventions.** The new cards rely on them:
+- Interactive elements inside the chat work only through `data-*` attributes and the single delegated click handler. Chats are restored from `innerHTML`, so bound listeners break.
+- All dynamic text goes through `esc()`.
+- Reuse the existing `.card`, `.kv`, `.chips`, `.pipeline`, `.steps`, `.feed` and `.pill` classes for new cards.
+
+## 6. Project rules (copied from the root CLAUDE.md)
+
+- **The model collects the details; code decides the agency.** The model never outputs contact details.
+- Add a contact only once it is verified (official site), with a `source` URL. If unsure, show the name and website only.
+- Everything is labelled as a **demo**. No government crests or logos. Never ask for IC, bank or password details.
+- No secrets anywhere (repo, frontend, screenshots). Don't commit `.env*`.
+- The AWS budget is USD 20. Don't put Bedrock calls in loops, tests or scripts.
+- Region `ap-southeast-5`. Stack: `web/` (Vite), `api/` (one Node 22 Lambda), `infra/` (CDK).
+- Commit after each task with a short message.
+
+## 7. Planned changes to `web/` (owner's side, Day 1–3)
+
+To avoid merge conflicts, **tell the owner before editing these areas of `app.js`**, or take one of them over explicitly:
+
+1. **Today (Task 5):**
+   - Replace `MockChat.send` with `THApi.chat`.
+   - Remove the login gate, the auth modal, the user block and the seed reports.
+   - Remove the officer data from `data.js`, and remove the "Checking JKR Sarawak records" thinking label.
+   - Add the language dropdown, a "Demo – not an official government service" footer and a Retry button on errors.
+   - Persist conversations in sessionStorage.
+2. **Day 2:**
+   - Agency, confirm and emergency cards (Task 9).
+   - Submit → `TH-` ref.
+   - "My reports" becomes Track: refs in localStorage, `GET /api/cases/{ref}`, with statuses `SUBMITTED → ROUTED → RECEIVED → IN_PROGRESS → RESOLVED` (Task 10).
+3. **Day 3:**
+   - Info card for schedules (Task 11).
+   - "Who handles this?" becomes the agency directory from `/api/agencies`.
+   - A new Agency Inbox view (Task 12).
+   - Photo upload through the + menu (Task 13).
+   - Polish (Task 15).
+
+`mock-api.js`, `data.js` and `data-garbage.js` will be deleted once the API replaces them.
+
+**Good places for the teammate to help without conflicts:**
+- CSS for the new cards (emergency banner, agency card with level badge and Verified/Suggested tag, confirm card, `TH-` ref with a copy button) in `styles.css`
+- Mobile layout check at 360 px
+- The mic-contrast issue
+- Malay UI strings
+
+## 8. Open questions for the teammate
+
+- Which parts of `app.js` do you want to keep owning? (See §7.)
+- Are you happy with the voice features staying but being left out of the demo?
+- Any design work still in progress that we should merge before Task 5 lands tonight?
+
+---
+
+## Change log
+- **5 Dec 21:20**: Added this handoff (`docs/integration-handoff.md`; the name avoids the owner's global ignore of `HANDOFF.md`).
+- **5 Dec 21:15**, `585d68a`: Frontend moved into `web/` under Vite. API skeleton (`/api/health`, `/api/chat` with the PartyRock prompt), CDK stack, shared types. No behaviour changes to the UI yet.
