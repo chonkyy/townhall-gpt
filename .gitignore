@@ -1,0 +1,9 @@
+node_modules/
+dist/
+cdk.out/
+.env*
+*.pem
+*.log
+.DS_Store
+*.docx
+infra/cdk-outputs.json

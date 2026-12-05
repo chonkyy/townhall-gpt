@@ -1,0 +1,91 @@
+// Shared contract between web/ and api/ (design.md §3–4). Imported by web via the @shared path alias.
+
+export type Lang = "en" | "ms" | "zh" | "ta";
+export type PreferredLanguage = "auto" | Lang;
+export type Level = "federal" | "state" | "local" | "utility" | "emergency";
+export type Contact = { kind: "phone" | "whatsapp" | "email" | "web" | "app"; value: string; label?: string };
+
+export type Category =
+  | "road_damage" | "traffic_light" | "streetlight" | "council_public_nuisance" | "stray_animals"
+  | "rubbish_dumping" | "power_outage" | "water_supply" | "sewage" | "public_transport" | "pollution" | "consumer"
+  | "telco_internet_courier" | "jpj" | "lost_mykad" | "online_scam" | "event_road_closure" | "police_non_emergency"
+  | "lost_items" | "abandoned_vehicle" | "flooding" | "taxi_ehailing_bus" | "no_action_escalation" | "family_personal" | "other";
+
+export type AgencyRef = { id?: string; name: string; level: Level; contacts: Contact[]; website?: string };
+
+export interface RoutingResult {
+  primary: AgencyRef;
+  secondary: AgencyRef[];
+  confidence: "verified" | "suggested";
+  reason: string;
+}
+
+export interface CaseLocation {
+  state?: string; stateCode?: string; city?: string; area?: string; street?: string; landmark?: string;
+}
+
+export interface CaseState {
+  lang?: Lang;
+  requestType?: "complaint" | "application";
+  category?: Category;
+  subtype?: string;
+  summary?: string;
+  location?: CaseLocation;
+  roadType?: "federal" | "state" | "municipal" | "toll" | "unknown";
+  floodSource?: "river" | "town_drain" | "unknown";
+  councilGuess?: string;
+  details: Record<string, string>;
+  photos: string[];
+  routing?: RoutingResult;
+  stage: "collecting" | "confirming" | "submitted" | "emergency" | "not_applicable";
+  ref?: string;
+}
+
+export const emptyCaseState = (): CaseState => ({ details: {}, photos: [], stage: "collecting" });
+
+export type ChatMessage = { role: "user" | "assistant"; text: string };
+
+export interface ChatRequest {
+  messages: ChatMessage[];
+  caseState: CaseState;
+  preferredLanguage: PreferredLanguage;
+}
+
+// UI blocks emitted by tools (Task 8). Day 1 returns none.
+export type UIBlock =
+  | { type: "emergency"; kind: string; number: string; tips: string[] }
+  | { type: "agency_card"; routing: RoutingResult }
+  | { type: "confirm_card"; summary: string; details: Record<string, string> }
+  | { type: "info_card"; data: unknown };
+
+export interface ChatResponse {
+  reply: string;
+  blocks: UIBlock[];
+  caseState: CaseState;
+}
+
+export type Status = "SUBMITTED" | "ROUTED" | "RECEIVED" | "IN_PROGRESS" | "RESOLVED" | "REJECTED";
+
+export interface CaseEvent { status: Status; at: string; by: "system" | "agency"; note?: string }
+
+export interface Case {
+  ref: string;
+  createdAt: string;
+  lang: Lang;
+  requestType: "complaint" | "application";
+  category: Category;
+  subtype?: string;
+  summary: string;
+  location: CaseLocation;
+  details: Record<string, string>;
+  photos: string[];
+  routing: RoutingResult;
+  agencyId: string;
+  contact?: { name?: string; phone?: string; email?: string };
+  status: Status;
+  events: CaseEvent[];
+}
+
+export interface ApiError { error: { code: string; message: string } }
+
+export const LIMITS = { maxMessageChars: 2000, maxMessages: 40, maxPhotos: 3 } as const;

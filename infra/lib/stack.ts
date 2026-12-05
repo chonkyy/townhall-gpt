@@ -1,0 +1,121 @@
+import * as path from "node:path";
+import { fileURLToPath } from "node:url";
+import { CfnOutput, Duration, RemovalPolicy, Stack, type StackProps } from "aws-cdk-lib";
+import { Construct } from "constructs";
+import * as dynamodb from "aws-cdk-lib/aws-dynamodb";
+import * as s3 from "aws-cdk-lib/aws-s3";
+import * as s3deploy from "aws-cdk-lib/aws-s3-deployment";
+import * as lambda from "aws-cdk-lib/aws-lambda";
+import { NodejsFunction, OutputFormat } from "aws-cdk-lib/aws-lambda-nodejs";
+import * as logs from "aws-cdk-lib/aws-logs";
+import * as iam from "aws-cdk-lib/aws-iam";
+import * as apigw from "aws-cdk-lib/aws-apigatewayv2";
+import { HttpLambdaIntegration } from "aws-cdk-lib/aws-apigatewayv2-integrations";
+import * as cloudfront from "aws-cdk-lib/aws-cloudfront";
+import * as origins from "aws-cdk-lib/aws-cloudfront-origins";
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+const root = path.join(here, "..", "..");
+
+export class TownhallGptStack extends Stack {
+  constructor(scope: Construct, id: string, props?: StackProps) {
+    super(scope, id, props);
+
+    // ---- Data ----
+    const table = new dynamodb.Table(this, "Cases", {
+      partitionKey: { name: "ref", type: dynamodb.AttributeType.STRING },
+      billingMode: dynamodb.BillingMode.PAY_PER_REQUEST,
+      removalPolicy: RemovalPolicy.DESTROY,
+    });
+    table.addGlobalSecondaryIndex({
+      indexName: "byAgency",
+      partitionKey: { name: "agencyId", type: dynamodb.AttributeType.STRING },
+      sortKey: { name: "createdAt", type: dynamodb.AttributeType.STRING },
+    });
+
+    const photos = new s3.Bucket(this, "PhotoBucket", {
+      blockPublicAccess: s3.BlockPublicAccess.BLOCK_ALL,
+      encryption: s3.BucketEncryption.S3_MANAGED,
+      enforceSSL: true,
+      removalPolicy: RemovalPolicy.DESTROY,
+      autoDeleteObjects: true,
+      lifecycleRules: [{ expiration: Duration.days(30) }],
+      cors: [{ allowedMethods: [s3.HttpMethods.PUT, s3.HttpMethods.GET], allowedOrigins: ["*"], allowedHeaders: ["*"] }],
+    });
+
+    // ---- API ----
+    const fn = new NodejsFunction(this, "ApiFn", {
+      entry: path.join(root, "api", "src", "handler.ts"),
+      handler: "handler",
+      runtime: lambda.Runtime.NODEJS_22_X,
+      architecture: lambda.Architecture.ARM_64,
+      memorySize: 1024,
+      timeout: Duration.seconds(29),
+      logGroup: new logs.LogGroup(this, "ApiFnLogs", { retention: logs.RetentionDays.ONE_WEEK, removalPolicy: RemovalPolicy.DESTROY }),
+      bundling: { format: OutputFormat.ESM, target: "node22", minify: true, sourceMap: true,
+        banner: "import { createRequire } from 'module';const require = createRequire(import.meta.url);" },
+      environment: {
+        TABLE_NAME: table.tableName,
+        PHOTO_BUCKET: photos.bucketName,
+        BEDROCK_MODEL_ID: "global.anthropic.claude-haiku-4-5-20251001-v1:0",
+        BEDROCK_FALLBACK_MODEL_ID: "apac.amazon.nova-pro-v1:0",
+        APP_VERSION: new Date().toISOString(),
+        NODE_OPTIONS: "--enable-source-maps",
+      },
+    });
+    table.grantReadWriteData(fn);
+    photos.grantReadWrite(fn);
+    // Cross-region / global inference profiles need both the profile and the foundation-model ARNs (design.md §6.1).
+    fn.addToRolePolicy(new iam.PolicyStatement({
+      actions: ["bedrock:InvokeModel", "bedrock:InvokeModelWithResponseStream"],
+      resources: [
+        "arn:aws:bedrock:*::foundation-model/*",
+        `arn:aws:bedrock:*:${this.account}:inference-profile/*`,
+      ],
+    }));
+
+    const httpApi = new apigw.HttpApi(this, "HttpApi", {
+      defaultIntegration: new HttpLambdaIntegration("ApiInt", fn),
+    });
+    const stage = httpApi.defaultStage!.node.defaultChild as apigw.CfnStage;
+    stage.defaultRouteSettings = { throttlingRateLimit: 10, throttlingBurstLimit: 20 };
+
+    // ---- Web ----
+    const web = new s3.Bucket(this, "WebBucket", {
+      blockPublicAccess: s3.BlockPublicAccess.BLOCK_ALL,
+      enforceSSL: true,
+      removalPolicy: RemovalPolicy.DESTROY,
+      autoDeleteObjects: true,
+    });
+    const apiDomain = `${httpApi.apiId}.execute-api.${this.region}.amazonaws.com`;
+    const dist = new cloudfront.Distribution(this, "Distribution", {
+      defaultRootObject: "index.html",
+      defaultBehavior: {
+        origin: origins.S3BucketOrigin.withOriginAccessControl(web),
+        viewerProtocolPolicy: cloudfront.ViewerProtocolPolicy.REDIRECT_TO_HTTPS,
+      },
+      additionalBehaviors: {
+        "/api/*": {
+          origin: new origins.HttpOrigin(apiDomain),
+          viewerProtocolPolicy: cloudfront.ViewerProtocolPolicy.REDIRECT_TO_HTTPS,
+          allowedMethods: cloudfront.AllowedMethods.ALLOW_ALL,
+          cachePolicy: cloudfront.CachePolicy.CACHING_DISABLED,
+          originRequestPolicy: cloudfront.OriginRequestPolicy.ALL_VIEWER_EXCEPT_HOST_HEADER,
+        },
+      },
+      errorResponses: [403, 404].map((httpStatus) => ({
+        httpStatus, responseHttpStatus: 200, responsePagePath: "/index.html", ttl: Duration.seconds(0),
+      })),
+    });
+
+    new s3deploy.BucketDeployment(this, "DeployWeb", {
+      sources: [s3deploy.Source.asset(path.join(root, "web", "dist"))],
+      destinationBucket: web,
+      distribution: dist,
+      distributionPaths: ["/*"],
+    });
+
+    new CfnOutput(this, "AppUrl", { value: `https://${dist.distributionDomainName}` });
+    new CfnOutput(this, "ApiUrl", { value: httpApi.apiEndpoint });
+  }
+}
