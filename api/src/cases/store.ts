@@ -7,6 +7,8 @@ export interface CaseStore {
   /** Writes a new case. Returns false if the ref already exists. */
   putNew(c: Case): Promise<boolean>;
   get(ref: string): Promise<Case | undefined>;
+  /** Overwrites an existing case (agency updates). */
+  put(c: Case): Promise<void>;
 }
 
 export function memoryStore(): CaseStore {
@@ -20,6 +22,9 @@ export function memoryStore(): CaseStore {
     async get(ref) {
       const c = items.get(ref);
       return c && structuredClone(c);
+    },
+    async put(c) {
+      items.set(c.ref, structuredClone(c));
     },
   };
 }
@@ -39,6 +44,9 @@ export function dynamoStore(tableName: string): CaseStore {
     async get(ref) {
       const out = await doc.send(new GetCommand({ TableName: tableName, Key: { ref } }));
       return out.Item as Case | undefined;
+    },
+    async put(c) {
+      await doc.send(new PutCommand({ TableName: tableName, Item: c, ConditionExpression: "attribute_exists(#r)", ExpressionAttributeNames: { "#r": "ref" } }));
     },
   };
 }

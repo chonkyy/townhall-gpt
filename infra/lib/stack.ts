@@ -1,3 +1,4 @@
+import { existsSync, readFileSync } from "node:fs";
 import * as path from "node:path";
 import { fileURLToPath } from "node:url";
 import { CfnOutput, Duration, RemovalPolicy, Stack, type StackProps } from "aws-cdk-lib";
@@ -16,6 +17,17 @@ import * as origins from "aws-cdk-lib/aws-cloudfront-origins";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const root = path.join(here, "..", "..");
+
+// .env.deploy (git-ignored): KEY=VALUE lines for the case email loop. See api/src/envFile.ts.
+const deployEnv: Record<string, string> = {};
+const envPath = path.join(root, ".env.deploy");
+if (existsSync(envPath))
+  for (const line of readFileSync(envPath, "utf8").split(/\r?\n/)) {
+    const m = line.match(/^\s*([A-Z0-9_]+)\s*=\s*(.*?)\s*$/);
+    if (m) deployEnv[m[1]] = m[2];
+  }
+const pick = (env: Record<string, string>, keys: string[]) =>
+  Object.fromEntries(keys.filter((k) => env[k]).map((k) => [k, env[k]]));
 
 export class TownhallGptStack extends Stack {
   constructor(scope: Construct, id: string, props?: StackProps) {
@@ -61,9 +73,16 @@ export class TownhallGptStack extends Stack {
         BEDROCK_FALLBACK_MODEL_ID: "apac.amazon.nova-pro-v1:0",
         APP_VERSION: new Date().toISOString(),
         NODE_OPTIONS: "--enable-source-maps",
+        // Case email loop (.env.deploy, git-ignored). Missing values switch the email off; submission still works.
+        ...pick(deployEnv, ["SES_FROM", "DEMO_AGENCY_INBOX", "SES_REGION", "APP_URL", "RESPOND_SECRET"]),
       },
     });
     table.grantReadWriteData(fn);
+    // SES sandbox: both the sender and the demo inbox are verified identities in SES_REGION.
+    fn.addToRolePolicy(new iam.PolicyStatement({
+      actions: ["ses:SendEmail"],
+      resources: [`arn:aws:ses:${deployEnv.SES_REGION || "ap-southeast-1"}:${this.account}:identity/*`],
+    }));
     photos.grantReadWrite(fn);
     // Cross-region / global inference profiles need both the profile and the foundation-model ARNs (design.md §6.1).
     fn.addToRolePolicy(new iam.PolicyStatement({

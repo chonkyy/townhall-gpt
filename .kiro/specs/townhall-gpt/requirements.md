@@ -4,7 +4,7 @@
 
 TownHall GPT is a single place for people in Malaysia to raise complaints, enquiries and applications to government. The user describes the problem in their own language. TownHall GPT asks the follow-up questions it needs, works out the responsible agency (federal, state, local council or utility), submits the case on the user's behalf and gives a reference number and tracking page. It also answers practical local questions such as "when does the garbage truck come to my area?".
 
-Stage 2 turns the Stage 1 PartyRock prototype (`docs/partyrock/partyrock-export.md`) into a deployed AWS web app powered by Amazon Bedrock. It **must keep the same core idea and behaviour** as the prototype: conversational intake, safety-first triage, checklist-driven follow-up questions, routing, a simulated submission with a reference number and no letter drafts. It goes beyond the prototype by making routing deterministic and data-driven, adding a real case store, tracking, an agency inbox and photo attachments.
+Stage 2 turns the Stage 1 PartyRock prototype (`docs/partyrock/partyrock-export.md`) into a deployed AWS web app powered by Amazon Bedrock. It **must keep the same core idea and behaviour** as the prototype: conversational intake, safety-first triage, checklist-driven follow-up questions, routing, a simulated submission with a reference number and no letter drafts. It goes beyond the prototype by making routing deterministic and data-driven, adding a real case store, tracking, an email loop to a demo agency inbox and photo attachments.
 
 **Sources.** No official Stage 2 brief is in the repo. The rules below come from `seminarnotes.md` (organiser webinar, 3 Dec 2026), and the behaviour comes from the PartyRock export. If an official brief appears, check this file against it.
 
@@ -106,19 +106,20 @@ The channel comes from `data/agency-directory.csv` ("Delivery Channel" and "Hub 
 2. The status SHALL be one of: `SUBMITTED` → `ROUTED` → `RECEIVED` → `IN_PROGRESS` → `RESOLVED` (or `REJECTED` with a reason).
 3. WHEN a case is created THEN the system SHALL record `SUBMITTED` and `ROUTED` events (simulated dispatch to the agency's intake channel).
 4. WHEN 2 minutes have passed since `ROUTED` and no agency update has been made THEN the system SHALL show the case as `RECEIVED` (simulated acknowledgement, computed when the case is read).
-5. WHEN an agency officer updates the status in the Agency Inbox THEN the tracking page SHALL show the new status and note on the next refresh. The page polls every 10 s while open.
+5. WHEN an agency officer sets a status from the case email (Requirement 7) THEN the tracking page SHALL show the new status and note on the next refresh. The page polls every 10 s while open.
 6. IF a reference number doesn't exist THEN the system SHALL show a friendly "not found" message in the UI language.
 7. The browser SHALL remember the user's recent reference numbers (localStorage) and list them on the Track page.
 
-## Requirement 7: Agency Inbox (demo)
+## Requirement 7: Agency email loop (demo; replaces the Agency Inbox, 7 Dec)
 
-**User Story:** As a judge or agency officer, I want to see complaints arrive already structured and routed, so that I can see how TownHall GPT reduces agency workload.
+**User Story:** As a judge or agency officer, I want complaints to arrive in an inbox already structured and routed, and to update the citizen with one tap, so that I can see how TownHall GPT reduces agency workload without a new system to log in to.
 
 ### Acceptance Criteria
-1. WHEN a user opens `/agency` THEN the system SHALL let them choose an agency and list its cases, newest first, with ref, category, location, age and status.
-2. WHEN a case is opened THEN the system SHALL show all structured details and photos.
-3. WHEN the officer sets a status (`IN_PROGRESS`, `RESOLVED`, `REJECTED`) with an optional note THEN the system SHALL save it as a timeline event.
-4. The page SHALL be clearly labelled "Demo agency view".
+1. WHEN a case is submitted for an `Email`-channel agency THEN the system SHALL send a case email with Amazon SES (SESv2 `SendEmail`): reference number, category, location with a map link, the collected details and the submitted time, as clean HTML with a plain-text fallback.
+2. SAFETY: every email SHALL go to `DEMO_AGENCY_INBOX`, never to a real agency address. The real `delivery.address` SHALL appear only in the body as "Would be delivered to: …", with the footer "Demo – not sent to the agency". Sender and inbox are read from env (`SES_FROM`, `DEMO_AGENCY_INBOX`), never hard-coded.
+3. The email SHALL have three buttons, In progress / Resolved / Not our jurisdiction, each linking to `/respond/{ref}?s={status}&t={token}`, where token = HMAC-SHA256(ref + status + expiry) with a server secret from env and a 7-day expiry.
+4. `/respond/{ref}` SHALL be one mobile-friendly screen with no login, labelled "Demo agency view": the case summary, the chosen status, a note box and Submit. It SHALL reject bad or expired tokens. Submit calls `POST /api/cases/{ref}/events`, so the citizen's Track page updates within 10 s. Closed cases (Resolved, Not our jurisdiction) accept no further updates.
+5. IF the SES send fails THEN the case SHALL still be submitted normally and the error logged. The citizen is never blocked.
 
 ## Requirement 8: Local information enquiries
 
@@ -137,7 +138,7 @@ The channel comes from `data/agency-directory.csv` ("Delivery Channel" and "Hub 
 ### Acceptance Criteria
 1. WHEN the checklist asks for photos, or at any time, THEN the user SHALL be able to attach up to 3 images (JPEG/PNG/WebP, ≤ 5 MB each) from the camera or gallery.
 2. Images SHALL upload directly to a private S3 bucket using presigned URLs and be linked to the case on submit.
-3. The tracking page and Agency Inbox SHALL show photo thumbnails using short-lived presigned GET URLs.
+3. The tracking page and the agency response page SHALL show photo thumbnails using short-lived presigned GET URLs.
 
 ## Requirement 10: Privacy and content guardrails
 
@@ -155,7 +156,7 @@ The channel comes from `data/agency-directory.csv` ("Delivery Channel" and "Hub 
 
 ### Acceptance Criteria
 1. The UI SHALL be mobile-first (works at 360 px wide) and also look good on a desktop for the demo video.
-2. The app SHALL have 3 screens: Chat (`/`), Track (`/track`, `/track/<ref>`) and Agency Inbox (`/agency`).
+2. The app SHALL have 3 screens: Chat (`/`), Track (`/track`, `/track/<ref>`) and the agency response page (`/respond/<ref>`, opened from the case email).
 3. WHILE waiting for the assistant THEN the system SHALL show a typing indicator. IF a request fails THEN it SHALL show a retry button instead of breaking the conversation.
 4. The UI chrome (buttons, card labels) SHALL be available in EN and BM at minimum; card content follows the conversation language.
 5. Text contrast SHALL meet WCAG AA, and all actions SHALL be reachable by keyboard.
@@ -194,4 +195,4 @@ The channel comes from `data/agency-directory.csv` ("Delivery Channel" and "Hub 
 1. WHEN a photo is attached THEN the system MAY use Claude vision to suggest the category and a short description (e.g. "pothole, about 1 m wide") and pre-fill checklist answers, which the user confirms.
 
 ### Requirement 16: Duplicate / hotspot hint
-1. WHEN a new case matches an open case's category and area THEN the Agency Inbox MAY group them and show "N residents reported this".
+1. WHEN a new case matches an open case's category and area THEN the case email MAY group them and show "N residents reported this".

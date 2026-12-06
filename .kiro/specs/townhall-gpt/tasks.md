@@ -102,10 +102,13 @@ Builder: solo, using Claude Code. Spec: `requirements.md`, `design.md`.
   - Check Scenario B in BM locally
   - _Requirements: 8.1–8.4_
 
-- [ ] 12. Agency Inbox (≈2 h)
-  - `GET /api/agencies`, `GET /api/agency/{id}/cases` (GSI), `POST /api/cases/{ref}/events`
-  - AgencyInboxPage: agency picker, case list, detail drawer, status buttons with a note, "Demo agency view" banner
-  - _Requirements: 6.5, 7.1–7.4_
+- [x] ~~12. Agency Inbox~~ **Replaced 7 Dec by 12A** (an email loop shows the agency side with the tool agencies already use, without a login-less fake portal)
+
+- [x] 12A. Agency email loop (7 Dec)
+  - SESv2 case email for `Email`-channel agencies, always to `DEMO_AGENCY_INBOX` ("Would be delivered to: …", "Demo – not sent to the agency"); HTML + text; failures logged, never block the citizen
+  - Signed 7-day links (HMAC-SHA256) → `/respond/{ref}`: summary, status, note, Submit → `POST /api/cases/{ref}/events`; Track updates within 10 s
+  - `.env.deploy` (git-ignored) → Lambda env; `ses:SendEmail` on the ap-southeast-1 identities
+  - _Requirements: 6.5, 7.1–7.5_
 
 - [ ] 13. Photo attachments (≈2 h)
   - `POST /api/uploads` (presigned PUT, type and size limits), composer photo button (camera/gallery, max 3), thumbnails in the ConfirmCard, presigned GET on Track and in the Inbox

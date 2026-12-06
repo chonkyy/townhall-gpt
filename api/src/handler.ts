@@ -1,7 +1,9 @@
 import type { APIGatewayProxyEventV2, APIGatewayProxyStructuredResultV2 } from "aws-lambda";
 import { BadRequest, chat, validate } from "./chat/chat.js";
 import { PRIMARY_MODEL } from "./chat/bedrock.js";
-import { CaseError, createCase, getCase } from "./cases/cases.js";
+import { addAgencyEvent, CaseError, createCase, getCase, getForRespond } from "./cases/cases.js";
+import { notifyAgency } from "./notify/email.js";
+import type { Case } from "./shared/types.js";
 
 const VERSION = process.env.APP_VERSION ?? "dev";
 
@@ -11,6 +13,13 @@ const json = (statusCode: number, body: unknown): APIGatewayProxyStructuredResul
   body: JSON.stringify(body),
 });
 const error = (statusCode: number, code: string, message: string) => json(statusCode, { error: { code, message } });
+
+/** What the /respond page shows: the case as the agency saw it in the email. */
+const forAgency = (c: Case, requested: string | null) => ({
+  ref: c.ref, summary: c.summary, category: c.category, subtype: c.subtype, location: c.location, details: c.details,
+  createdAt: c.createdAt, status: c.status, agency: c.routing.primary.name, requested,
+  closed: c.status === "RESOLVED" || c.status === "REJECTED", lastEvent: c.events.at(-1),
+});
 
 export async function handler(event: APIGatewayProxyEventV2): Promise<APIGatewayProxyStructuredResultV2> {
   const method = event.requestContext?.http?.method ?? "GET";
@@ -37,12 +46,29 @@ export async function handler(event: APIGatewayProxyEventV2): Promise<APIGateway
       try { body = JSON.parse(event.isBase64Encoded ? Buffer.from(event.body ?? "", "base64").toString("utf8") : event.body ?? ""); }
       catch { return error(400, "bad_json", "Body must be JSON"); }
       const c = await createCase(body);
-      console.log(JSON.stringify({ route: "cases.create", ref: c.ref, agency: c.agencyId, category: c.category }));
+      const email = await notifyAgency(c);  // never throws; a failed email doesn't block the citizen
+      console.log(JSON.stringify({ route: "cases.create", ref: c.ref, agency: c.agencyId, category: c.category, channel: c.routing.primary.delivery?.channel, email }));
       return json(201, c);
     }
 
     const m = path.match(/^\/api\/cases\/([^/]+)$/);
     if (method === "GET" && m) return json(200, await getCase(m[1]));
+
+    // Agency response links from the case email: /respond/{ref}?s={status}&t={token}
+    const r = path.match(/^\/api\/respond\/([^/]+)$/);
+    if (method === "GET" && r) {
+      const q = new URLSearchParams(event.rawQueryString ?? "");
+      return json(200, forAgency(await getForRespond(r[1], q.get("s"), q.get("t")), q.get("s")));
+    }
+    const ev = path.match(/^\/api\/cases\/([^/]+)\/events$/);
+    if (method === "POST" && ev) {
+      let body: unknown;
+      try { body = JSON.parse(event.isBase64Encoded ? Buffer.from(event.body ?? "", "base64").toString("utf8") : event.body ?? ""); }
+      catch { return error(400, "bad_json", "Body must be JSON"); }
+      const c = await addAgencyEvent(ev[1], body);
+      console.log(JSON.stringify({ route: "cases.event", ref: c.ref, status: c.status }));
+      return json(200, forAgency(c, c.status));
+    }
 
     return error(404, "not_found", `No route for ${method} ${path}`);
   } catch (err) {

@@ -7,7 +7,7 @@ Sources: `requirements.md`, `seminarnotes.md` (Stage 2 rules), `docs/partyrock/p
 | # | Decision | Why |
 |---|---|---|
 | D1 | **The model collects the details; code decides the agency.** The model fills a structured case (category, location, road type) through tools. A deterministic TypeScript routing engine picks the agency from curated JSON. | PartyRock put the whole directory in the prompt and let the model choose. That's fragile and can produce invented contacts. Deterministic routing can be tested (30-case table) and contacts can't be made up. This is the main upgrade to pitch. |
-| D2 | **Submission is simulated** but stored for real: DynamoDB case, reference number, status timeline, "dispatched" event, and an Agency Inbox where the "agency" sees and updates it. | No public agency intake APIs exist. Real emails to agencies would be inappropriate for a demo. The inbox shows the full loop to judges. |
+| D2 | **Submission is simulated** but stored for real: DynamoDB case, reference number, status timeline, "dispatched" event, and (since 7 Dec) a case email to a **demo** agency inbox whose signed buttons update the case. | No public agency intake APIs exist. Real emails to agencies would be inappropriate for a demo, so every email goes to `DEMO_AGENCY_INBOX` and only names the real address. The email shows the full loop to judges with the tool agencies already use. |
 | D3 | **Stateless chat API.** The client sends the text history plus a `caseState` JSON. The server returns the reply, UI blocks and the updated `caseState`. Tool calls happen inside one request and aren't replayed. | No session store needed, nothing to keep in sync, easy to debug. |
 | D4 | **One Lambda, one HTTP API, one DynamoDB table, two S3 buckets, one CloudFront distribution.** All in one CDK stack, deployed with `npm run deploy`. | Boring and cheap; fits the seminar's reference architecture (S3 + CloudFront + API Gateway + Lambda + Bedrock). |
 | D5 | **TypeScript everywhere** (web, api, infra) in npm workspaces. | One language and shared types (`CaseState`, `Agency`). Claude Code is strong at it. |
@@ -30,7 +30,7 @@ Sources: `requirements.md`, `seminarnotes.md` (Stage 2 rules), `docs/partyrock/p
    ├── /api/chat ──▶ Amazon Bedrock Converse (ap-southeast-5 → APAC/global inference profile)
    │                 Claude Haiku (primary) → Amazon Nova (fallback)
    │                 tools → routing engine + local-info lookup (bundled JSON data)
-   ├── /api/cases, /api/agency/* ──▶ DynamoDB "Cases" (on-demand, GSI byAgency)
+   ├── /api/cases, /api/respond/* ──▶ DynamoDB "Cases" (on-demand, GSI byAgency)
    └── /api/uploads ──▶ presigned PUT/GET ──▶ S3 PhotoBucket (private, 30-day expiry)
 ```
 - Region `ap-southeast-5` for everything except CloudFront, which is global.
@@ -63,9 +63,8 @@ docs/partyrock/   Stage 1 export (source of prompts and directory)
 | `POST /api/chat` | `{ messages: {role:'user'\|'assistant', text}[], caseState: CaseState, preferredLanguage: 'auto'\|'en'\|'ms'\|'zh'\|'ta' }` | `{ reply: string, blocks: UIBlock[], caseState: CaseState }` |
 | `POST /api/cases` | `{ caseState, contact?: {name?, phone?, email?} }` | `Case` (with `ref`) |
 | `GET /api/cases/{ref}` | — | `Case` with derived status (lazy `RECEIVED`), photo GET URLs |
-| `GET /api/agencies` | — | `{id, name, shortName, level}[]` for the inbox picker |
-| `GET /api/agency/{agencyId}/cases` | — | `CaseSummary[]` newest first (GSI `byAgency`) |
-| `POST /api/cases/{ref}/events` | `{ status: 'IN_PROGRESS'\|'RESOLVED'\|'REJECTED', note? }` | updated `Case` |
+| `GET /api/respond/{ref}?s=&t=` | signed link from the case email | case summary for the `/respond` page; 403 `bad_token` / `expired_token` |
+| `POST /api/cases/{ref}/events` | `{ status: 'IN_PROGRESS'\|'RESOLVED'\|'REJECTED', note?, t }` | case summary; 403 bad/expired token, 409 `closed` |
 | `POST /api/uploads` | `{ contentType }` | `{ key, putUrl }` (5-min expiry, ≤ 5 MB) |
 | `GET /api/health` | — | `{ ok, model, version }` |
 
@@ -152,12 +151,19 @@ type Status = 'SUBMITTED'|'ROUTED'|'RECEIVED'|'IN_PROGRESS'|'RESOLVED'|'REJECTED
 
 | Channel | Submit | Case | After submit |
 |---|---|---|---|
-| Email | yes | yes, lazy RECEIVED | as before; case email to the demo inbox (Part 2) |
+| Email | yes | yes, lazy RECEIVED | as before; case email to the demo inbox (see below) |
 | Portal / App / App-hotline / WhatsApp / Phone handoff | yes | yes, ROUTED note "Prepared for the citizen to send…", no lazy RECEIVED | "Send it yourself": copy text + portal / wa.me?text= / tel: buttons |
 | Emergency handoff | no | no (`buildCase` → 400) | "Call 999" button on the Agency Card |
 | Handoff only - do not auto-send (MACC) | no | no (`buildCase` → 400) | official channels only; nothing stored or forwarded |
 
 - Blocked channels set `stage: "not_applicable"`, `ready_to_confirm` refuses, and the model is told not to collect details.
+
+**Agency email loop (replaces the Agency Inbox, 7 Dec):**
+- After `POST /api/cases` for an `Email`-channel agency, `notifyAgency()` (`api/src/notify/email.ts`) sends the case email with SESv2 in `SES_REGION` (ap-southeast-1, where the identities are verified; the stack stays in ap-southeast-5). It never throws: a failure is logged and the citizen's submission is unaffected.
+- **Always** to `DEMO_AGENCY_INBOX`. The agency's real address is only printed in the body ("Would be delivered to: …"). Footer: "Demo – not sent to the agency".
+- Buttons link to `${APP_URL}/respond/{ref}?s={status}&t={token}`; token = `<expiry>.<HMAC-SHA256(ref + status + expiry, RESPOND_SECRET)>` (base64url, 7 days; `api/src/notify/token.ts`). "Not our jurisdiction" is `REJECTED` with that default note.
+- `/respond/{ref}` is a separate small page (`web/src/respond.ts`, chosen in `main.ts` by path). Submitting adds `{ by: 'agency' }` to the timeline (writing the lazy `RECEIVED` for real first). Resolved/Rejected are final.
+- Config comes from `.env.deploy` (git-ignored): `SES_FROM`, `DEMO_AGENCY_INBOX`, `SES_REGION`, `APP_URL`, `RESPOND_SECRET`. CDK passes them to the Lambda and grants `ses:SendEmail` on the region's identities. Local dev reads the same file, with `APP_URL` = the Vite server. Without them, email is off and everything else works.
 
 **Reference number:** `TH-YYYYMMDD-XXXX` (MYT date plus 4 random digits). On a collision, retry with a DynamoDB conditional put (`attribute_not_exists(ref)`).
 
@@ -260,7 +266,7 @@ A completed complaint is about 8 turns × about 1.4 Converse calls, with about 4
   - SubmittedCard: the `.pipeline` animation ending with the routed agency, then the ref (copy button), agency, next steps, Track button and DEMO label
 - **Track = "My reports" view:** ref input, recent refs (localStorage), list with status pills and progress, and a detail view with the timeline (`.steps`), events (`.feed`) and "Handled by" (agency, never an officer). Polls every 10 s.
 - **Who handles this?:** agency directory from `GET /api/agencies` (Day 3). Until then, static examples with no contacts.
-- **Agency Inbox:** a new `agency-inbox` view (Task 12) with an agency picker, a case list, a detail panel, status buttons with a note and a "Demo agency view" banner.
+- **Agency response page** (replaces the Agency Inbox view): `/respond/{ref}` from the case email buttons; case summary, chosen status, note, Submit, "Demo agency view" banner (§4 "Agency email loop").
 - **Style:** the teammate's dark theme (tokens in `styles.css` `:root`, Source Serif 4 + Inter, accent `#CF7B59`) and their own question-mark logo. **No government crests, logos or Jata Negara.** Everything is labelled as a demo.
 
 ## 8. Infra (CDK, `infra/lib/stack.ts`)
@@ -289,7 +295,7 @@ Requirements 1–13:
 - deterministic routing with agency cards
 - confirm, submit and reference number
 - tracking with a simulated timeline
-- Agency Inbox
+- Agency email loop (SES case email to a demo inbox + `/respond` page)
 - garbage-schedule enquiries for the demo areas
 - photo attachments
 - privacy redaction
@@ -315,18 +321,18 @@ Requirements 1–13:
 
 ## 10. Demo script (≤ 5-minute video; also the acceptance test)
 
-Before recording: the live CloudFront URL in a desktop browser at a phone-sized viewport plus the agency inbox in a second tab. Have a pothole photo ready on disk.
+Before recording: the live CloudFront URL in a desktop browser at a phone-sized viewport, plus the demo agency inbox (`DEMO_AGENCY_INBOX`) open on a phone or in a second tab. Have a pothole photo ready on disk.
 
 **Scenario A: Local-council complaint, English, Petaling Jaya → MBPJ (about 2 min, the hero flow)**
 1. The user types: "There's a huge pothole on Jalan SS2/24 near the SS2 morning market, I almost fell off my motorbike."
 2. The assistant asks one question at a time: roughly how big, since when, any accidents. Then it asks for a photo, and the user attaches it.
 3. The Agency Card appears: **Majlis Bandaraya Petaling Jaya (MBPJ)**, Local council, "Municipal road in Petaling Jaya", Verified, contact chips.
 4. The Confirm Card appears. The user taps Submit, and the Submitted Card shows `TH-20261207-xxxx`.
-5. Tap Track to see the timeline (Submitted → Routed to MBPJ).
-6. Switch to the Agency Inbox and choose MBPJ. The case is there with the photo and structured details. Set In progress with the note "Team scheduled for Thursday".
-7. Back on Track, the status updates.
+5. Tap Track to see the timeline (Submitted → Sent to MBPJ). The Agency Card said "Delivered via: Email to agency · tracked in SISPAA".
+6. The case email arrives in the demo agency inbox: reference, category, location with map link, details, "Would be delivered to: aduan@mbpj.gov.my", "Demo – not sent to the agency". Tap **In progress**, add the note "Team scheduled for Thursday", Submit.
+7. Back on Track, the status updates within 10 s.
 
-Must work: tools loop, routing (SGR + PJ alias → MBPJ), photo upload, case write/read, inbox GSI query, status event, polling.
+Must work: tools loop, routing (SGR + PJ alias → MBPJ), photo upload, case write/read, SES email, signed `/respond` link, status event, polling.
 
 **Scenario B: Garbage-collection question in BM, KL → SWCorp/Alam Flora (about 1 min)**
 1. "Bila lori sampah datang ke Taman Tun Dr Ismail?"
@@ -358,5 +364,5 @@ Backup clip if C is flaky: "Kedai ni jual minyak masak lebih mahal dari harga ka
 | Wrong or outdated contact data | Med | Port the PartyRock directory verbatim (you curated it); verify the 3 new demo bodies (MBPJ, MBPP, PBAPP) on official sites with the source URL | Show the website only, with no phone number |
 | Sandbox credit runs out | Low–Med | Haiku, caching, caps, throttling, tests without AI | Nova Lite fallback (cheaper) |
 | CloudFront deploy or invalidation delays | Low | Deploy on Day 1; later deploys only update files | Wait 5–10 min; the API path is independent of the web cache |
-| Running out of time | Med | Freeze features at 17:00 on 7 Dec; nice-if-time only after the checkpoint | Cut in this order: inbox detail drawer → photos → Penang data (use KPDN for C) |
+| Running out of time | Med | Freeze features at 17:00 on 7 Dec; nice-if-time only after the checkpoint | Cut in this order: photos → Penang data (use KPDN for C) |
 | Deadline ambiguity (12:00 vs midnight) | — | Submit by 11:00 on 8 Dec | — |

@@ -395,3 +395,13 @@ a.chip.contact:hover .ck { color: var(--accent-soft); }
 .handoff-step .confirm-actions { flex-wrap: wrap; }
 .handoff-step a.btn, .agency-card a.btn { text-decoration: none; display: inline-flex; align-items: center; }
 .handoff-step a.btn:not(.primary), .agency-card a.btn:not(.primary) { color: var(--text); }
+
+/* Agency response page (/respond/{ref}) */
+.respond { max-width: 560px; margin: 0 auto; padding: 16px 16px 48px; }
+.respond-banner { font-size: 13px; color: var(--on-accent); background: var(--accent-soft); border-radius: 10px; padding: 8px 12px; }
+.respond .card h3 { margin-bottom: 8px; }
+.respond .ref-inline { font-family: ui-monospace, Menlo, Consolas, monospace; letter-spacing: .5px; margin-bottom: 8px; }
+.respond-form textarea { width: 100%; box-sizing: border-box; margin: 6px 0 0; padding: 10px; font: inherit; border-radius: 10px;
+  border: 1px solid var(--muted-line); background: var(--bg); color: var(--text); resize: vertical; }
+.respond-form .btn { border: 0; cursor: pointer; font: inherit; font-weight: 500; }
+.respond-form .btn:disabled { opacity: .6; cursor: default; }
