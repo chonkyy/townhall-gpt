@@ -75,7 +75,7 @@ Builder: solo, using Claude Code. Spec: `requirements.md`, `design.md`.
   - Not-applicable state for family matters (Legal Aid + JKM card, no Submit)
   - _Requirements: 2.3, 3.5, 4.7, 5.1, 5.2, 10.3_
 
-- [ ] 10. Cases, submission and tracking (≈2–3 h)
+- [x] 10. Cases, submission and tracking (≈2–3 h)
   - `ref.ts` (`TH-YYYYMMDD-XXXX`, MYT, conditional put), `store.ts` (DynamoDB with an in-memory fallback), `status.ts` (lazy RECEIVED)
   - `POST /api/cases`, `GET /api/cases/{ref}`; SUBMITTED and ROUTED events
   - SubmittedCard (4-language templates, copy ref, Track button, DEMO label). Reuse the teammate's `.pipeline` animation, ending with the **routed agency name** (never an officer)

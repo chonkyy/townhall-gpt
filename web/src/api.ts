@@ -1,5 +1,5 @@
 // Typed client for the TownHall GPT API. Exposed to the legacy app.js as window.THApi.
-import type { ApiError, ChatRequest, ChatResponse } from "@shared/types";
+import type { ApiError, Case, CaseState, ChatRequest, ChatResponse } from "@shared/types";
 import { emptyCaseState } from "@shared/types";
 
 export class ApiCallError extends Error {
@@ -34,6 +34,9 @@ async function call<T>(method: string, path: string, body?: unknown, timeoutMs =
 
 export const THApi = {
   chat: (req: ChatRequest) => call<ChatResponse>("POST", "/api/chat", req),
+  createCase: (caseState: CaseState, contact?: { name?: string; phone?: string; email?: string }) =>
+    call<Case>("POST", "/api/cases", { caseState, contact }),
+  getCase: (ref: string) => call<Case>("GET", "/api/cases/" + encodeURIComponent(ref.trim().toUpperCase()), undefined, 15_000),
   health: () => call<{ ok: boolean; model: string; version: string }>("GET", "/api/health"),
   emptyCaseState,
 };

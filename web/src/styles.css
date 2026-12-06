@@ -337,3 +337,27 @@ a.chip.contact:hover .ck { color: var(--accent-soft); }
 .confirm-card.replaced .replaced-note { display: block; }
 .confirm-card.replaced .confirm-actions, .confirm-card.replaced .contact-fields { display: none; }
 @media (max-width: 800px) { .contact-fields .fields { grid-template-columns: 1fr; } }
+
+/* Submission and tracking (Task 10) */
+.submit-pipeline { margin: 0; }
+.submitted-card .row h3 { margin: 0; }
+.demo-pill { background: transparent; border: 1px solid var(--muted-line); color: var(--dim); }
+.ref-box { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin-top: 14px; padding: 12px 16px; background: var(--bg); border-radius: 12px; }
+.ref-num { white-space: nowrap; font: 600 22px/1.2 var(--body); letter-spacing: .5px; color: var(--white); font-variant-numeric: tabular-nums; }
+.card .chip.copy-ref { background: var(--panel-hover); border-radius: 999px; padding: 6px 16px; font-size: 13px; }
+.card .chip.copy-ref:hover { background: #505050; }
+.demo-label { margin-top: 12px; }
+.track-form { display: flex; gap: 10px; margin-top: 20px; align-items: center; }
+.track-form input { flex: 1; min-width: 0; background: var(--panel); color: var(--text); border: 1px solid #3A3A3A; border-radius: 999px; padding: 9px 16px; font: inherit; letter-spacing: .3px; outline: 0; }
+.track-form input:focus { border-color: #5A5A5A; }
+.track-form .btn { margin: 0; }
+.track-msg { margin-top: 14px; }
+.track-label { padding-left: 2px; }
+.report-item strong { font-weight: 500; }
+.pill.status-in_progress { background: var(--accent-soft); color: var(--on-accent); }
+.pill.status-rejected { background: #5A2A2A; color: #F3D3D3; }
+#view-detail .page h2 { font-size: 30px; }
+#view-detail .badges { margin-bottom: 6px; }
+.ref-inline { color: var(--text); }
+.feed li > div { margin-top: 2px; }
+@media (max-width: 800px) { .ref-num { font-size: 16px; letter-spacing: 0; } .steps .step { font-size: 11px; } }

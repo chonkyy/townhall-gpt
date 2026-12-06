@@ -2,7 +2,7 @@
 // Each renderer returns an HTML string: threads are saved and restored as innerHTML, so every
 // interactive element works through data-* attributes and the legacy app's delegated click handler.
 // All dynamic text goes through esc(). No emojis.
-import type { AgencyRef, CaseState, Contact, Lang, Level, RoutingResult, UIBlock } from "@shared/types";
+import type { AgencyRef, Case, CaseState, Contact, Lang, Level, RoutingResult, Status, UIBlock } from "@shared/types";
 
 export const esc = (s: unknown) =>
   String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
@@ -184,6 +184,180 @@ export function renderBlocks(blocks: UIBlock[], cs: CaseState, lang?: string): {
   return { before, after };
 }
 
+// ---------- Submission and tracking (Task 10) ----------
+const TRACK_EN = {
+  pipeCheck: "Checking your report", pipeRoute: "Finding who's in charge", pipeRef: "Creating your reference number", pipeSend: "Sending to",
+  submittedTitle: "Report submitted", refLabel: "Reference number", copy: "Copy", copied: "Reference number copied",
+  track: "Track this report", next: "What happens next",
+  nextBody: "{agency} receives your report through its complaints channel. You can follow its progress on the Track page with your reference number. You don't need to follow up.",
+  escalate: "No action after 14 days? You can escalate to the Public Complaints Bureau (BPA) through SISPAA.",
+  demoNotSent: "Demo: not sent to a real agency.", submitFailed: "Couldn't submit just now. Please try again.",
+  trackTitle: "My reports", trackIntro: "Enter a reference number, or open one of your recent reports. No account needed.",
+  trackBtn: "Track", recent: "Recent reports", noReports: "No reports yet. When you submit a report in the chat, you get a reference number (TH-...) and can follow its progress here.",
+  notFound: "We couldn't find a report with reference {ref}. Check the number and try again.",
+  loadFailed: "Couldn't load this report just now. It will retry automatically.",
+  handledBy: "Handled by", location: "Location", submittedOn: "Submitted", updates: "Updates", latest: "Latest", details: "Details",
+  back: "Back to My reports", autoRefresh: "Updates automatically every 10 seconds.",
+  noteRouted: "Sent to {agency} (simulated)", noteReceived: "Acknowledged by agency intake (simulated)",
+  SUBMITTED: "Submitted", ROUTED: "Sent to agency", RECEIVED: "Received", IN_PROGRESS: "In progress", RESOLVED: "Resolved", REJECTED: "Rejected",
+};
+type TrackStrings = typeof TRACK_EN;
+const TT: Record<Lang, TrackStrings> = {
+  en: TRACK_EN,
+  ms: {
+    pipeCheck: "Menyemak laporan anda", pipeRoute: "Mencari pihak yang bertanggungjawab", pipeRef: "Menjana nombor rujukan", pipeSend: "Menghantar kepada",
+    submittedTitle: "Laporan dihantar", refLabel: "Nombor rujukan", copy: "Salin", copied: "Nombor rujukan disalin",
+    track: "Jejak laporan ini", next: "Apa seterusnya",
+    nextBody: "{agency} menerima laporan anda melalui saluran aduannya. Anda boleh mengikuti perkembangannya di halaman Jejak dengan nombor rujukan anda. Anda tidak perlu membuat susulan.",
+    escalate: "Tiada tindakan selepas 14 hari? Anda boleh membawanya ke Biro Pengaduan Awam (BPA) melalui SISPAA.",
+    demoNotSent: "Demo: tidak dihantar kepada agensi sebenar.", submitFailed: "Tidak dapat menghantar sekarang. Sila cuba lagi.",
+    trackTitle: "Laporan saya", trackIntro: "Masukkan nombor rujukan, atau buka salah satu laporan terkini anda. Tiada akaun diperlukan.",
+    trackBtn: "Jejak", recent: "Laporan terkini", noReports: "Belum ada laporan. Apabila anda menghantar laporan dalam perbualan, anda akan mendapat nombor rujukan (TH-...) dan boleh mengikuti perkembangannya di sini.",
+    notFound: "Kami tidak menemui laporan dengan rujukan {ref}. Semak nombor itu dan cuba lagi.",
+    loadFailed: "Tidak dapat memuatkan laporan ini sekarang. Ia akan cuba semula secara automatik.",
+    handledBy: "Dikendalikan oleh", location: "Lokasi", submittedOn: "Dihantar", updates: "Kemas kini", latest: "Terkini", details: "Butiran",
+    back: "Kembali ke Laporan saya", autoRefresh: "Dikemas kini secara automatik setiap 10 saat.",
+    noteRouted: "Dihantar kepada {agency} (simulasi)", noteReceived: "Diterima oleh unit aduan agensi (simulasi)",
+    SUBMITTED: "Dihantar", ROUTED: "Dihantar ke agensi", RECEIVED: "Diterima", IN_PROGRESS: "Dalam tindakan", RESOLVED: "Selesai", REJECTED: "Ditolak",
+  },
+  zh: {
+    pipeCheck: "正在核对您的报告", pipeRoute: "正在查找负责机构", pipeRef: "正在生成参考编号", pipeSend: "正在提交至",
+    submittedTitle: "报告已提交", refLabel: "参考编号", copy: "复制", copied: "参考编号已复制",
+    track: "追踪此报告", next: "接下来",
+    nextBody: "{agency} 将通过其投诉渠道收到您的报告。您可以凭参考编号在追踪页面查看进度，无需自行跟进。",
+    escalate: "14 天后仍无行动？您可以通过 SISPAA 向公共投诉局（BPA）申诉。",
+    demoNotSent: "演示：并未发送给真实机构。", submitFailed: "暂时无法提交，请再试一次。",
+    trackTitle: "我的报告", trackIntro: "输入参考编号，或打开您最近的报告。无需注册账户。",
+    trackBtn: "追踪", recent: "最近的报告", noReports: "还没有报告。在对话中提交报告后，您会获得参考编号（TH-...），并可在此查看进度。",
+    notFound: "找不到参考编号为 {ref} 的报告。请检查编号后再试。",
+    loadFailed: "暂时无法加载此报告，系统会自动重试。",
+    handledBy: "负责机构", location: "地点", submittedOn: "提交时间", updates: "进度更新", latest: "最新", details: "详情",
+    back: "返回我的报告", autoRefresh: "每 10 秒自动更新。",
+    noteRouted: "已转交至 {agency}（模拟）", noteReceived: "机构投诉部门已受理（模拟）",
+    SUBMITTED: "已提交", ROUTED: "已转交机构", RECEIVED: "已受理", IN_PROGRESS: "处理中", RESOLVED: "已解决", REJECTED: "已拒绝",
+  },
+  ta: {
+    pipeCheck: "உங்கள் புகாரைச் சரிபார்க்கிறது", pipeRoute: "பொறுப்பான நிறுவனத்தைக் கண்டறிகிறது", pipeRef: "குறிப்பு எண்ணை உருவாக்குகிறது", pipeSend: "அனுப்புகிறது:",
+    submittedTitle: "புகார் சமர்ப்பிக்கப்பட்டது", refLabel: "குறிப்பு எண்", copy: "நகலெடு", copied: "குறிப்பு எண் நகலெடுக்கப்பட்டது",
+    track: "இந்தப் புகாரைக் கண்காணி", next: "அடுத்து என்ன",
+    nextBody: "{agency} தனது புகார் வழியாக உங்கள் புகாரைப் பெறும். உங்கள் குறிப்பு எண்ணைக் கொண்டு கண்காணிப்புப் பக்கத்தில் முன்னேற்றத்தைப் பார்க்கலாம். நீங்கள் பின்தொடர வேண்டியதில்லை.",
+    escalate: "14 நாட்களுக்குப் பிறகும் நடவடிக்கை இல்லையா? SISPAA வழியாகப் பொதுப் புகார் பணியகத்திடம் (BPA) மேல்முறையீடு செய்யலாம்.",
+    demoNotSent: "டெமோ: உண்மையான நிறுவனத்துக்கு அனுப்பப்படவில்லை.", submitFailed: "இப்போது சமர்ப்பிக்க முடியவில்லை. மீண்டும் முயற்சிக்கவும்.",
+    trackTitle: "என் புகார்கள்", trackIntro: "குறிப்பு எண்ணை உள்ளிடவும், அல்லது உங்கள் சமீபத்திய புகாரைத் திறக்கவும். கணக்கு தேவையில்லை.",
+    trackBtn: "கண்காணி", recent: "சமீபத்திய புகார்கள்", noReports: "இன்னும் புகார்கள் இல்லை. உரையாடலில் புகாரைச் சமர்ப்பித்தால், குறிப்பு எண் (TH-...) கிடைக்கும்; அதன் முன்னேற்றத்தை இங்கே பார்க்கலாம்.",
+    notFound: "{ref} என்ற குறிப்பு எண்ணுடன் புகார் எதுவும் இல்லை. எண்ணைச் சரிபார்த்து மீண்டும் முயற்சிக்கவும்.",
+    loadFailed: "இந்தப் புகாரை இப்போது ஏற்ற முடியவில்லை. தானாகவே மீண்டும் முயற்சிக்கும்.",
+    handledBy: "கையாளும் நிறுவனம்", location: "இடம்", submittedOn: "சமர்ப்பித்த நேரம்", updates: "புதுப்பிப்புகள்", latest: "சமீபத்தியது", details: "விவரங்கள்",
+    back: "என் புகார்களுக்குத் திரும்பு", autoRefresh: "ஒவ்வொரு 10 வினாடிக்கும் தானாகப் புதுப்பிக்கப்படும்.",
+    noteRouted: "{agency} நிறுவனத்துக்கு அனுப்பப்பட்டது (மாதிரி)", noteReceived: "நிறுவனத்தின் புகார் பிரிவு பெற்றுக்கொண்டது (மாதிரி)",
+    SUBMITTED: "சமர்ப்பிக்கப்பட்டது", ROUTED: "நிறுவனத்துக்கு அனுப்பப்பட்டது", RECEIVED: "பெறப்பட்டது", IN_PROGRESS: "நடவடிக்கையில்", RESOLVED: "தீர்க்கப்பட்டது", REJECTED: "நிராகரிக்கப்பட்டது",
+  },
+};
+const tstrings = (lang?: string): TrackStrings => TT[(lang as Lang) in TT ? (lang as Lang) : "en"];
+const LOCALE: Record<Lang, string> = { en: "en-MY", ms: "ms-MY", zh: "zh-CN", ta: "ta-MY" };
+const when = (iso: string, lang?: string) => {
+  try {
+    return new Date(iso).toLocaleString(LOCALE[(lang as Lang) in LOCALE ? (lang as Lang) : "en"], { timeZone: "Asia/Kuala_Lumpur", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
+  } catch { return iso; }
+};
+const FLOW: Status[] = ["SUBMITTED", "ROUTED", "RECEIVED", "IN_PROGRESS", "RESOLVED"];
+const statusPill = (st: Status, t: TrackStrings) =>
+  `<span class="pill status-${esc(st.toLowerCase())}${st === "RESOLVED" ? " done" : ""}">${esc(t[st] ?? st)}</span>`;
+const fill = (tpl: string, vars: Record<string, string>) => tpl.replace(/\{(\w+)\}/g, (_, k) => vars[k] ?? "");
+
+/** The .pipeline shown while the case is created. app.js marks steps done one by one (data-step). */
+export function submitPipeline(agencyName: string, lang?: string): string {
+  const t = tstrings(lang);
+  const steps = [t.pipeCheck, t.pipeRoute, t.pipeRef, `${t.pipeSend} ${agencyName}`];
+  return `<ol class="pipeline submit-pipeline">${steps.map((l, i) => `<li data-step="${i}"><span class="dot"></span><span>${esc(l)}</span></li>`).join("")}</ol>`;
+}
+
+/** SubmittedCard: fixed templates only, so nothing in it comes from the model (design.md §6.3). */
+export function submittedCard(c: Case, lang?: string): string {
+  const s = strings(lang), t = tstrings(lang);
+  const p = c.routing.primary;
+  return `<div class="card submitted-card" data-ref="${esc(c.ref)}">
+    <div class="row"><h3>${esc(t.submittedTitle)}</h3><span class="pill demo-pill">${esc(s.demo)}</span></div>
+    <div class="ref-box"><div><div class="dim small">${esc(t.refLabel)}</div><div class="ref-num">${esc(c.ref)}</div></div>
+      <button type="button" class="chip copy-ref" data-copy="${esc(c.ref)}" data-copied="${esc(t.copied)}">${esc(t.copy)}</button></div>
+    <dl class="kv"><dt>${esc(s.agency)}</dt><dd><strong>${esc(p.name)}</strong> ${levelPill(p.level, s)}</dd></dl>
+    ${contactList(p, s)}
+    <p><strong>${esc(t.next)}</strong></p>
+    <p>${esc(fill(t.nextBody, { agency: p.name }))}</p>
+    <p class="dim small">${esc(t.escalate)}</p>
+    <div class="confirm-actions"><button type="button" class="btn primary" data-track="${esc(c.ref)}">${esc(t.track)}</button></div>
+    <p class="dim small demo-label">${esc(t.demoNotSent)}</p>
+  </div>`;
+}
+
+export interface RecentRef { ref: string; summary: string; agency: string; createdAt: string; status: Status }
+
+const miniSteps = (st: Status) => {
+  const n = FLOW.indexOf(st);
+  return `<div class="mini-steps">${FLOW.map((_, i) => `<i class="${i <= n ? "on" : ""}"></i>`).join("")}</div>`;
+};
+
+/** Track page (the "My reports" view): ref input plus the recent refs from localStorage. */
+export function trackPage(recent: RecentRef[], lang?: string, message = ""): string {
+  const t = tstrings(lang);
+  const list = recent.length
+    ? `<div class="side-label track-label">${esc(t.recent)}</div>` + recent.map((r) => `<button type="button" class="report-item" data-track="${esc(r.ref)}">
+        <div class="row"><strong>${esc(r.summary)}</strong>${statusPill(r.status, t)}</div>
+        ${miniSteps(r.status)}
+        <div class="dim small">${esc(r.ref)} · ${esc(r.agency)} · ${esc(when(r.createdAt, lang))}</div>
+      </button>`).join("")
+    : `<div class="empty"><p class="dim">${esc(t.noReports)}</p></div>`;
+  return `<h2>${esc(t.trackTitle)}</h2>
+    <p class="dim">${esc(t.trackIntro)}</p>
+    <form class="track-form" id="trackForm" autocomplete="off">
+      <input id="trackInput" type="text" placeholder="TH-20261206-1234" aria-label="${esc(t.refLabel)}" maxlength="20" spellcheck="false">
+      <button type="submit" class="btn primary">${esc(t.trackBtn)}</button>
+    </form>
+    ${message ? `<div class="empty track-msg" role="status"><p>${esc(message)}</p></div>` : ""}
+    <div class="report-list">${list}</div>
+    <p class="dim small">${esc(t.demoNotSent)}</p>`;
+}
+
+export const notFoundText = (ref: string, lang?: string) => fill(tstrings(lang).notFound, { ref });
+
+// System notes are fixed text: show them in the page language. Agency notes are shown as written.
+const eventNote = (e: Case["events"][number], agency: string, t: TrackStrings) =>
+  e.by === "system" && e.status === "ROUTED" ? fill(t.noteRouted, { agency })
+  : e.by === "system" && e.status === "RECEIVED" ? t.noteReceived
+  : e.note ?? "";
+
+/** Detail view: summary, status timeline (.steps), events (.feed, newest first), "Handled by". */
+export function trackDetail(c: Case, lang?: string, error = ""): string {
+  const s = strings(lang), t = tstrings(lang);
+  const n = FLOW.indexOf(c.status);
+  const rejected = c.status === "REJECTED";
+  const p = c.routing.primary;
+  const steps = FLOW.map((st, i) => `<div class="step${i <= n ? " on" : ""}${i === n ? " now" : ""}"><i></i>${esc(t[st])}</div>`).join("");
+  const events = [...c.events].reverse().map((e, i) => `<li><strong>${esc(t[e.status] ?? e.status)}</strong>${i === 0 ? ` <span class="pill">${esc(t.latest)}</span>` : ""}
+      ${eventNote(e, p.name, t) ? `<div>${esc(eventNote(e, p.name, t))}</div>` : ""}<small>${esc(when(e.at, lang))}</small></li>`).join("");
+  const loc = c.location ?? {};
+  const place = [loc.street, loc.area, loc.city, loc.state].filter(Boolean).join(", ");
+  const details = Object.entries(c.details ?? {});
+  return `<button type="button" class="back" data-view="reports">← ${esc(t.back)}</button>
+    <div class="row"><h2>${esc(c.summary)}</h2></div>
+    <div class="badges">${statusPill(c.status, t)}<span class="pill demo-pill">${esc(s.demo)}</span></div>
+    <p class="dim small">${esc(t.refLabel)}: <strong class="ref-inline">${esc(c.ref)}</strong> · ${esc(t.submittedOn)} ${esc(when(c.createdAt, lang))}</p>
+    ${error ? `<p class="dim small track-err" role="status">${esc(error)}</p>` : ""}
+    ${rejected ? "" : `<div class="steps">${steps}</div>`}
+    <div class="card"><h3>${esc(t.updates)}</h3><ul class="feed">${events}</ul><p class="dim small">${esc(t.autoRefresh)}</p></div>
+    <div class="card"><h3>${esc(t.handledBy)}</h3>
+      <div class="row agency-head"><strong>${esc(p.name)}</strong></div>
+      <div class="badges">${levelPill(p.level, s)}</div>
+      ${contactList(p, s)}
+    </div>
+    <div class="card"><h3>${esc(t.details)}</h3><dl class="kv">
+      ${place ? `<dt>${esc(t.location)}</dt><dd>${esc(place)}</dd>` : ""}
+      ${details.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join("")}
+    </dl></div>
+    <p class="dim small demo-label">${esc(t.demoNotSent)}</p>`;
+}
+export { tstrings };
+
 // Typed confirmation while a confirm card is pending (design.md §6.3).
 const YES = new Set(["yes", "y", "yep", "yeah", "ya", "ye", "yup", "ok", "okay", "betul", "ya betul", "boleh", "setuju", "hantar", "submit", "是", "是的", "好", "好的", "对", "ஆம்", "சரி"]);
 export const isYes = (text: string) => YES.has(text.trim().toLowerCase().replace(/[.!。！\s]+$/u, ""));
@@ -203,7 +377,7 @@ export function guessLang(text: string): Lang {
   return (text.match(MALAY) ?? []).length >= 2 ? "ms" : "en";
 }
 
-export const THCards = { renderBlocks, isYes, readContact, orderContacts, strings, guessLang };
+export const THCards = { renderBlocks, isYes, readContact, orderContacts, strings, guessLang, submitPipeline, submittedCard, trackPage, trackDetail, notFoundText, tstrings };
 
 declare global {
   interface Window { THCards: typeof THCards }

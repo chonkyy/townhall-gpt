@@ -37,6 +37,8 @@
 
   // ---------- Views ----------
   function show(view) {
+    if (view !== "detail") stopPolling();
+    if (view !== "detail" && /^\/track\//.test(location.pathname)) history.replaceState(null, "", "/");
     ["home", "reports", "detail", "agency"].forEach((v) => ($("view-" + v).hidden = v !== view));
     document.querySelectorAll(".nav-item").forEach((b) =>
       b.classList.toggle("active", b.dataset.view === view || (view === "detail" && b.dataset.view === "reports")));
@@ -96,8 +98,87 @@
   function renderLists() {
     $("recentList").innerHTML = convs.map((c) =>
       `<button data-conv="${esc(c.id)}" class="${c === currentConv ? "active" : ""}">${esc(c.title)}</button>`).join("");
-    // Submitted cases (TH- refs) are tracked here from Task 10 onward.
-    $("reportList").innerHTML = '<div class="empty"><p>No reports yet.</p><p class="dim">When you submit a report in the chat, you will get a reference number (TH-...) and can follow its progress here. No account needed.</p></div>';
+  }
+
+  // ---------- Track (My reports): refs in localStorage, GET /api/cases/{ref}, 10 s polling ----------
+  const REFS_KEY = "thgpt.refs.v1";
+  const REF_RE = /^TH-\d{8}-\d{4}$/;
+  let pollTimer = null;
+  let trackRef = null;
+  const loadRefs = () => { try { return JSON.parse(localStorage.getItem(REFS_KEY) || "[]"); } catch (_) { return []; } };
+  function saveRef(c) {
+    const item = { ref: c.ref, summary: c.summary, agency: c.routing.primary.name, createdAt: c.createdAt, status: c.status };
+    const list = [item].concat(loadRefs().filter((r) => r.ref !== c.ref)).slice(0, 20);
+    try { localStorage.setItem(REFS_KEY, JSON.stringify(list)); } catch (_) {}
+  }
+  // Page language: the chosen language, else the latest chat's detected language
+  const uiLang = (caseLang) => {
+    if (lang !== "auto") return lang;
+    if (caseLang) return caseLang;
+    const c = convs.find((x) => x.caseState && x.caseState.lang);
+    return (c && c.caseState.lang) || "en";
+  };
+  function renderReports(message) {
+    $("reports").innerHTML = cards.trackPage(loadRefs(), uiLang(), message || "");
+  }
+  async function openReports() {
+    renderReports();
+    show("reports");
+    // Refresh the statuses of recent refs in the background
+    const refs = loadRefs().slice(0, 8);
+    const fresh = await Promise.all(refs.map((r) => api.getCase(r.ref).catch(() => null)));
+    if (!fresh.some(Boolean) || $("view-reports").hidden) return;
+    fresh.forEach((c) => { if (c) saveRef(c); });
+    // saveRef moves each to the top: restore the original order
+    const order = refs.map((r) => r.ref);
+    const list = loadRefs().sort((a, b) => (order.indexOf(a.ref) + 1 || 99) - (order.indexOf(b.ref) + 1 || 99));
+    try { localStorage.setItem(REFS_KEY, JSON.stringify(list)); } catch (_) {}
+    if (!$("view-reports").hidden && !$("trackInput").value) renderReports();
+  }
+  function stopPolling() { clearTimeout(pollTimer); pollTimer = null; trackRef = null; }
+  async function openTrack(raw) {
+    const ref = String(raw || "").trim().toUpperCase();
+    if (!REF_RE.test(ref)) { renderReports(cards.notFoundText(ref || "-", uiLang())); show("reports"); return; }
+    stopPolling();
+    trackRef = ref;
+    let c;
+    try { c = await api.getCase(ref); }
+    catch (err) {
+      if (trackRef !== ref) return;
+      trackRef = null;
+      if (err && err.status === 404) { renderReports(cards.notFoundText(ref, uiLang())); show("reports"); }
+      else { renderReports(cards.tstrings(uiLang()).loadFailed); show("reports"); }
+      return;
+    }
+    if (trackRef !== ref) return;
+    show("detail");
+    trackRef = ref;
+    if (location.pathname !== "/track/" + ref) history.replaceState(null, "", "/track/" + ref);
+    paintDetail(c);
+    schedulePoll(c);
+  }
+  function paintDetail(c, error) {
+    const page = $("detail"), top = page.scrollTop;
+    page.innerHTML = cards.trackDetail(c, uiLang(c.lang), error || "");
+    page.scrollTop = top;
+    if (loadRefs().some((r) => r.ref === c.ref)) saveRef(c);
+  }
+  function schedulePoll(last) {
+    clearTimeout(pollTimer);
+    const ref = last.ref;
+    pollTimer = setTimeout(async () => {
+      if (trackRef !== ref || $("view-detail").hidden) return;
+      try {
+        const c = await api.getCase(ref);
+        if (trackRef !== ref) return;
+        paintDetail(c);
+        schedulePoll(c);
+      } catch (_) {
+        if (trackRef !== ref) return;
+        paintDetail(last, cards.tstrings(uiLang(last.lang)).loadFailed);
+        schedulePoll(last);
+      }
+    }, 10000);
   }
 
   function renderAgency() {
@@ -234,12 +315,49 @@
     });
   }
 
-  // Submit from the confirm card (button or typed "yes"). POST /api/cases and the Submitted card come in Task 10.
-  function submitCase(card) {
-    if (busy || !currentConv || !card) return;
-    const contact = cards.readContact(card);
-    if (typeof api.createCase === "function") return api.createCase(currentConv, card, contact);
-    toast("Submitting is not connected yet in this build.");
+  // Submit from the confirm card (button or typed "yes"): POST /api/cases, then the Submitted card.
+  // The pipeline animates while the request runs and ends with the routed agency's name.
+  async function submitCase(card) {
+    if (busy || !currentConv || !card || card.dataset.pending !== "1") return;
+    const conv = currentConv;
+    const L = cardLang();
+    const t = cards.tstrings(L);
+    const agencyName = (conv.caseState.routing && conv.caseState.routing.primary.name) || "";
+    busy = true;
+    card.querySelectorAll("button, input").forEach((b) => b.setAttribute("disabled", ""));
+    const el = addMsg("bot", cards.submitPipeline(agencyName, L));
+    const steps = el.querySelectorAll(".pipeline li");
+    const mark = (i) => steps.forEach((li, j) => { li.classList.toggle("done", j < i); li.classList.toggle("active", j === i); });
+    const anim = (async () => {
+      for (let i = 0; i < steps.length - 1; i++) { mark(i); await wait(reduceMotion() ? 0 : 650); }
+      mark(steps.length - 1);
+    })();
+    let c;
+    try {
+      [c] = await Promise.all([api.createCase(conv.caseState, cards.readContact(card)), anim]);
+    } catch (err) {
+      el.remove();
+      card.querySelectorAll("button, input").forEach((b) => b.removeAttribute("disabled"));
+      busy = false;
+      saveConv();
+      toast(t.submitFailed);
+      return;
+    }
+    await wait(reduceMotion() ? 0 : 450);
+    mark(steps.length);
+    retireConfirmCards();
+    // The card text is fixed (4-language templates); the model only learns the outcome through caseState
+    conv.caseState = Object.assign({}, conv.caseState, { stage: "submitted", ref: c.ref, routing: c.routing });
+    conv.messages.push({ role: "assistant", text: `The report was submitted. Reference number ${c.ref}, sent to ${c.routing.primary.name}.` });
+    conv.title = (c.summary.length > 40 ? c.summary.slice(0, 40) + "..." : c.summary) + " · " + c.ref;
+    saveRef(c);
+    if (currentConv === conv) {
+      el.insertAdjacentHTML("beforeend", '<div class="cards">' + cards.submittedCard(c, L) + "</div>" + SPARK_DONE);
+      scrollEnd();
+      saveConv();
+    } else persist();
+    busy = false;
+    if (voiceMode) { voiceDone = true; speak(t.submittedTitle + ". " + t.refLabel + " " + c.ref.split("").join(" ")); }
   }
 
   async function handleText(text) {
@@ -587,14 +705,26 @@
       saveConv();
     }
     else if (t.dataset.submit) submitCase(t.closest(".confirm-card"));
+    else if (t.dataset.track) openTrack(t.dataset.track);
+    else if (t.dataset.copy) {
+      const done = () => toast(t.dataset.copied || "Copied");
+      if (navigator.clipboard) navigator.clipboard.writeText(t.dataset.copy).then(done, () => toast(t.dataset.copy));
+      else toast(t.dataset.copy);
+    }
     else if (t.dataset.edit) { input.focus(); toast(cards.strings(cardLang()).editHint); }
     else if (t.dataset.say) { input.value = t.dataset.say; $("composer").requestSubmit(); }
     else if (t.dataset.conv) openConv(t.dataset.conv);
     else if (t.dataset.rm) { files.splice(+t.dataset.rm, 1); renderAttached(); }
     else if (t.dataset.sug) { input.value = suggestions[t.dataset.sug][1]; $("composer").requestSubmit(); }
     else if (t.dataset.view === "home") resetHome();
-    else if (t.dataset.view === "reports") show("reports");
+    else if (t.dataset.view === "reports") openReports();
     else if (t.dataset.view === "agency") { renderAgency(); show("agency"); }
+  });
+
+  document.addEventListener("submit", (e) => {
+    if (e.target.id !== "trackForm") return;
+    e.preventDefault();
+    openTrack($("trackInput").value);
   });
 
   // Mirror typed values into the value attribute so threads restored from innerHTML keep them
@@ -607,6 +737,9 @@
   $("langSelect").value = lang;
   renderLists();
   syncComposer();
+  // Deep link: /track/TH-YYYYMMDD-XXXX (read before show() resets the path)
+  const deep = location.pathname.match(/^\/track\/([^/]+)/);
   if (currentConv) openConv(currentConv.id); else show("home");
+  if (deep) openTrack(decodeURIComponent(deep[1]));
 })();
 
