@@ -56,7 +56,7 @@ Builder: solo, using Claude Code. Spec: `requirements.md`, `design.md`.
   - Verify the contacts for MBPJ, MBPP and PBAPP on their official sites (record the `source` URL). If you can't verify one, show only its website
   - _Requirements: 4.2, 4.3, 4.6_
 
-- [ ] 7. Routing engine and tests (≈2 h)
+- [x] 7. Routing engine and tests (≈2 h)
   - `route.ts` per design.md §5 (state resolution, council resolution, category rule table, confidence)
   - `route.test.ts`: ≥ 30 table cases covering every category; at least JHR, KDH, PNG, SGR, KUL, SBH, SWK plus one unknown town ("suggested"). Include: PJ rubbish → MBPJ, KL rubbish → SWCorp, Johor rubbish → SWCorp, Kuching power → Sarawak Energy, KL traffic light → KLCCC, federal road → JKR, family → not applicable
   - `npm test` green

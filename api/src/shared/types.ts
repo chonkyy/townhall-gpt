@@ -18,6 +18,7 @@ export interface RoutingResult {
   secondary: AgencyRef[];
   confidence: "verified" | "suggested";
   reason: string;
+  notSubmittable?: boolean;   // family/personal matters: show contacts, no Submit
 }
 
 export interface CaseLocation {
