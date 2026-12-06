@@ -69,7 +69,7 @@ Builder: solo, using Claude Code. Spec: `requirements.md`, `design.md`.
   - Return `{reply, blocks, caseState}`. Test the 3 demo openers locally
   - _Requirements: 2.1–2.3, 3.1–3.5, 4.1, 4.4, 4.5, 10.1, 10.2, 13.2, 13.3_
 
-- [ ] 9. Cards UI (≈2 h). Render `blocks` inside the chat with the existing `.card`/`.kv`/`.chips`/`.pill` classes and `data-*` handlers (chats are restored from innerHTML)
+- [x] 9. Cards UI (≈2 h). Render `blocks` inside the chat with the existing `.card`/`.kv`/`.chips`/`.pill` classes and `data-*` handlers (chats are restored from innerHTML)
   - AgencyCard shows the first 3 contacts plus a "More contacts" toggle (the directory merge stores every contact, ordered hotline → WhatsApp → portal → phone → email)
   - EmergencyBanner (tel: links), AgencyCard (level badge, reason, contact chips, Verified/Suggested), ConfirmCard (Submit/Edit, optional contact fields, typed-"yes" → Submit)
   - Not-applicable state for family matters (Legal Aid + JKM card, no Submit)

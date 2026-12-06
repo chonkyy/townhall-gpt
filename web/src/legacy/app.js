@@ -3,6 +3,7 @@
   const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   const api = window.THApi;
+  const cards = window.THCards;
 
   // Conversations live in sessionStorage so a reload keeps them (design.md §7).
   // Each: { id, title, html, messages: [{role, text}], caseState }
@@ -148,9 +149,11 @@
   }
   const plain = (text) => text.replace(/\*\*/g, "").replace(/^\s*[-*•]\s+/gm, "");
 
-  // Assistant reply that streams in word by word, then renders as formatted text
-  async function say(text) {
-    const el = addMsg("bot", '<div class="reply streaming"></div>', plain(text));
+  // Assistant reply that streams in word by word, then renders as formatted text.
+  // Cards from the API's blocks go above (emergency) and below (agency, confirm) the reply.
+  async function say(text, extra) {
+    const before = (extra && extra.before) || "", after = (extra && extra.after) || "";
+    const el = addMsg("bot", before + '<div class="reply streaming"></div>', plain(text));
     const box = el.querySelector(".reply");
     const words = text.split(" ");
     const step = reduceMotion() ? 0 : 28;
@@ -163,6 +166,7 @@
     }
     box.classList.remove("streaming");
     box.innerHTML = md(text);
+    if (after) el.insertAdjacentHTML("beforeend", '<div class="cards">' + after + "</div>");
     el.insertAdjacentHTML("beforeend", SPARK_DONE);
     scrollEnd();
     saveConv();
@@ -202,13 +206,51 @@
     loader.stop();
     currentConv.caseState = res.caseState || currentConv.caseState;
     currentConv.messages.push({ role: "assistant", text: res.reply });
-    await say(res.reply);
+    const blocks = res.blocks || [];
+    // A new confirm card (or leaving the confirming stage) retires the older ones
+    if (blocks.some((b) => b.type === "confirm_card") || currentConv.caseState.stage !== "confirming") retireConfirmCards();
+    await say(res.reply, cards.renderBlocks(blocks, currentConv.caseState, cardLang()));
     busy = false;
     saveConv();
   }
 
+  // Card language: the user's chosen language, else the language the model detected
+  const cardLang = () => {
+    if (lang !== "auto") return lang;
+    if (!currentConv) return "en";
+    if (currentConv.caseState && currentConv.caseState.lang) return currentConv.caseState.lang;
+    const lastUser = currentConv.messages.filter((m) => m.role === "user").pop();
+    return lastUser ? cards.guessLang(lastUser.text) : "en";
+  };
+  const pendingConfirm = () => {
+    const all = $("thread").querySelectorAll('.confirm-card[data-pending="1"]');
+    return all.length ? all[all.length - 1] : null;
+  };
+  function retireConfirmCards() {
+    $("thread").querySelectorAll('.confirm-card[data-pending="1"]').forEach((c) => {
+      c.removeAttribute("data-pending");
+      c.classList.add("replaced");
+      c.querySelectorAll("button, input").forEach((b) => b.setAttribute("disabled", ""));
+    });
+  }
+
+  // Submit from the confirm card (button or typed "yes"). POST /api/cases and the Submitted card come in Task 10.
+  function submitCase(card) {
+    if (busy || !currentConv || !card) return;
+    const contact = cards.readContact(card);
+    if (typeof api.createCase === "function") return api.createCase(currentConv, card, contact);
+    toast("Submitting is not connected yet in this build.");
+  }
+
   async function handleText(text) {
     if (busy) return;
+    // A typed "yes" while a confirm card is pending submits it instead of going to the model
+    const pending = currentConv && currentConv.caseState.stage === "confirming" && pendingConfirm();
+    if (pending && cards.isYes(text) && !files.length) {
+      addMsg("user", text);
+      submitCase(pending);
+      return;
+    }
     $("main").dataset.mode = "chat";
     ensureConv(text);
     const full = text + (files.length ? `\nAttached: ${files.join(", ")}` : "");
@@ -536,6 +578,16 @@
     const t = e.target.closest("button");
     if (!t) return;
     if (t.dataset.retry) retry(t);
+    else if (t.dataset.more) {
+      const box = t.parentElement.querySelector(".more-contacts");
+      const open = box.hidden;
+      box.hidden = !open;
+      t.setAttribute("aria-expanded", String(open));
+      t.textContent = open ? t.dataset.less : t.dataset.moreLabel + " (" + box.children.length + ")";
+      saveConv();
+    }
+    else if (t.dataset.submit) submitCase(t.closest(".confirm-card"));
+    else if (t.dataset.edit) { input.focus(); toast(cards.strings(cardLang()).editHint); }
     else if (t.dataset.say) { input.value = t.dataset.say; $("composer").requestSubmit(); }
     else if (t.dataset.conv) openConv(t.dataset.conv);
     else if (t.dataset.rm) { files.splice(+t.dataset.rm, 1); renderAttached(); }
@@ -543,6 +595,12 @@
     else if (t.dataset.view === "home") resetHome();
     else if (t.dataset.view === "reports") show("reports");
     else if (t.dataset.view === "agency") { renderAgency(); show("agency"); }
+  });
+
+  // Mirror typed values into the value attribute so threads restored from innerHTML keep them
+  $("thread").addEventListener("input", (e) => {
+    const f = e.target.closest && e.target.closest("input[data-field]");
+    if (f) { f.setAttribute("value", f.value); saveConv(); }
   });
 
   restore();
