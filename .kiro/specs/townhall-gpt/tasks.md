@@ -49,7 +49,7 @@ Builder: solo, using Claude Code. Spec: `requirements.md`, `design.md`.
 
 ## Day 2: Sun 6 Dec. Routing, cases, tracking
 
-- [ ] 6. Directory data (≈2–3 h)
+- [x] 6. Directory data (≈2–3 h)
   - `agencies.json`: port **every** PartyRock directory entry with its contacts verbatim (`verified: true`, `source: "PartyRock directory"`). Add SESB, Sarawak Energy, PBAPP, Ranhill SAJ and other state water operators **by name only**, unless verified
   - `states.json`: all 16 entries (region, water operator, electricity, `wasteBy`, `iwk`)
   - `councils.json`: all PBTs by state (names; `verified: false` except the demo councils). Deep aliases for **DBKL** (TTDI, Bangsar, Cheras-KL, Kepong, Setapak, Bukit Bintang, KLCC, Jalan Tun Razak …), **MBPJ** (SS2, Damansara Utama, Kelana Jaya, Section 14, Ara Damansara …) and **MBPP** (George Town, Bayan Lepas, Air Itam, Tanjung Bungah, Gelugor …)

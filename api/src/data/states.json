@@ -1,0 +1,18 @@
+[
+  { "code": "JHR", "name": "Johor", "aliases": ["johor", "johore", "jhr"], "region": "peninsular", "waterOperatorId": "ranhill-saj", "electricityId": "tnb", "wasteBy": "swcorp", "iwk": true },
+  { "code": "KDH", "name": "Kedah", "aliases": ["kedah", "kdh", "kedah darul aman"], "region": "peninsular", "waterOperatorId": "sada", "electricityId": "tnb", "wasteBy": "swcorp", "iwk": true },
+  { "code": "KTN", "name": "Kelantan", "aliases": ["kelantan", "ktn"], "region": "peninsular", "waterOperatorId": "air-kelantan", "electricityId": "tnb", "wasteBy": "council", "iwk": false },
+  { "code": "MLK", "name": "Melaka", "aliases": ["melaka", "malacca", "mlk"], "region": "peninsular", "waterOperatorId": "samb", "electricityId": "tnb", "wasteBy": "swcorp", "iwk": true },
+  { "code": "NSN", "name": "Negeri Sembilan", "aliases": ["negeri sembilan", "n sembilan", "n9", "nsn", "ns"], "region": "peninsular", "waterOperatorId": "sains", "electricityId": "tnb", "wasteBy": "swcorp", "iwk": true },
+  { "code": "PHG", "name": "Pahang", "aliases": ["pahang", "phg"], "region": "peninsular", "waterOperatorId": "paip", "electricityId": "tnb", "wasteBy": "swcorp", "iwk": true },
+  { "code": "PRK", "name": "Perak", "aliases": ["perak", "prk"], "region": "peninsular", "waterOperatorId": "lap", "electricityId": "tnb", "wasteBy": "council", "iwk": true },
+  { "code": "PLS", "name": "Perlis", "aliases": ["perlis", "pls"], "region": "peninsular", "waterOperatorId": "air-perlis", "electricityId": "tnb", "wasteBy": "swcorp", "iwk": true },
+  { "code": "PNG", "name": "Pulau Pinang", "aliases": ["pulau pinang", "penang", "pinang", "png", "槟城", "பினாங்கு"], "region": "peninsular", "waterOperatorId": "pbapp", "electricityId": "tnb", "wasteBy": "council", "iwk": true },
+  { "code": "SBH", "name": "Sabah", "aliases": ["sabah", "sbh"], "region": "sabah", "waterOperatorId": "jans", "electricityId": "sesb", "wasteBy": "council", "iwk": false },
+  { "code": "SWK", "name": "Sarawak", "aliases": ["sarawak", "swk"], "region": "sarawak", "waterOperatorId": "sarawak-water", "electricityId": "sarawak-energy", "wasteBy": "council", "iwk": false },
+  { "code": "SGR", "name": "Selangor", "aliases": ["selangor", "sgr", "雪兰莪", "சிலாங்கூர்"], "region": "peninsular", "waterOperatorId": "air-selangor", "electricityId": "tnb", "wasteBy": "council", "iwk": true },
+  { "code": "TRG", "name": "Terengganu", "aliases": ["terengganu", "trengganu", "trg"], "region": "peninsular", "waterOperatorId": "satu", "electricityId": "tnb", "wasteBy": "council", "iwk": true },
+  { "code": "KUL", "name": "Kuala Lumpur", "aliases": ["kuala lumpur", "kl", "wp kuala lumpur", "wilayah persekutuan kuala lumpur", "federal territory of kuala lumpur", "wp", "kul", "吉隆坡", "கோலாலம்பூர்"], "region": "peninsular", "waterOperatorId": "air-selangor", "electricityId": "tnb", "wasteBy": "swcorp", "iwk": true },
+  { "code": "LBN", "name": "Labuan", "aliases": ["labuan", "wp labuan", "wilayah persekutuan labuan", "lbn"], "region": "sabah", "waterOperatorId": "labuan-water", "electricityId": "sesb", "wasteBy": "council", "iwk": true },
+  { "code": "PJY", "name": "Putrajaya", "aliases": ["putrajaya", "wp putrajaya", "wilayah persekutuan putrajaya", "pjy", "布城"], "region": "peninsular", "waterOperatorId": "air-selangor", "electricityId": "tnb", "wasteBy": "swcorp", "iwk": true }
+]

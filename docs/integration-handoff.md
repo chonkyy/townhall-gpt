@@ -130,6 +130,7 @@ To avoid merge conflicts, **tell the owner before editing these areas of `app.js
 ---
 
 ## Change log
+- **6 Dec 13:50**: Task 6. Directory data in `api/src/data/` (`agencies.json`, `states.json` with all 16 states, `councils.json` with 63 councils), loaded through `api/src/data/index.ts`. New shared types `Agency`, `StateInfo`, `Council`, `StateCode`. Contacts for MBPJ, MBPP and PBAPP were checked on their official sites (6 Dec); the other utilities and councils are name-only (`verified: false`, shown as Suggested). No UI changes.
 - **5 Dec 22:05**: Task 5 landed in `web/`. `handleText` now calls `THApi.chat` (`web/src/api.ts`, exposed by `web/src/setup.ts`). Deleted `mock-api.js`, `data.js` and `data-garbage.js`. Removed the login gate, auth modal, user block (replaced by a language selector), seed reports, officers and "Use my location". Search tabs are now All/Chats. "My reports" shows an empty state until Task 10; "Who handles this?" shows static examples until `/api/agencies`. New CSS is at the end of `styles.css` under `/* ---- Stage 2 integration ---- */`; the old `.user*`/`.auth*` rules are unused now and can be deleted. The live site runs on Claude Haiku through `/api/chat`.
 - **5 Dec 21:20**: Added this handoff (`docs/integration-handoff.md`; the name avoids the owner's global ignore of `HANDOFF.md`).
 - **5 Dec 21:15**, `585d68a`: Frontend moved into `web/` under Vite. API skeleton (`/api/health`, `/api/chat` with the PartyRock prompt), CDK stack, shared types. No behaviour changes to the UI yet.

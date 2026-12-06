@@ -89,3 +89,31 @@ export interface Case {
 export interface ApiError { error: { code: string; message: string } }
 
 export const LIMITS = { maxMessageChars: 2000, maxMessages: 40, maxPhotos: 3 } as const;
+
+// Directory data (api/src/data/*.json, design.md §4). Contacts only from verified sources.
+export type StateCode =
+  | "JHR" | "KDH" | "KTN" | "MLK" | "NSN" | "PHG" | "PRK" | "PLS" | "PNG" | "SBH" | "SWK" | "SGR" | "TRG" | "KUL" | "LBN" | "PJY";
+
+export interface Agency {
+  id: string; name: string; shortName: string; level: Level;
+  handles: string;
+  contacts: Contact[];
+  verified: boolean; source?: string; verifiedAt?: string;
+}
+
+export interface StateInfo {
+  code: StateCode; name: string; aliases: string[];
+  region: "peninsular" | "sabah" | "sarawak";
+  waterOperatorId: string;
+  electricityId: "tnb" | "sesb" | "sarawak-energy";
+  wasteBy: "swcorp" | "council";
+  iwk: boolean;
+}
+
+export interface Council {
+  id: string; name: string; shortName?: string; state: StateCode;
+  aliases: string[];           // towns / areas / roads that clearly belong to this council
+  weakAliases?: string[];      // names shared with other councils (e.g. "Section 14"): count for less
+  contacts: Contact[];
+  website?: string; verified: boolean; source?: string; verifiedAt?: string;
+}

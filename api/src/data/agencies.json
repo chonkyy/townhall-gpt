@@ -1,0 +1,238 @@
+[
+  {
+    "id": "jkr", "name": "Jabatan Kerja Raya (JKR)", "shortName": "JKR", "level": "federal",
+    "handles": "Road damage, potholes, landslides, bridges and road signs on federal and state main roads",
+    "contacts": [
+      { "kind": "web", "value": "www.jkr.gov.my" },
+      { "kind": "phone", "value": "03-8886 6000", "label": "General line" }
+    ],
+    "verified": true, "source": "PartyRock directory"
+  },
+  {
+    "id": "jpj", "name": "Jabatan Pengangkutan Jalan (JPJ)", "shortName": "JPJ", "level": "federal",
+    "handles": "Driving licence, road tax, vehicle registration, number plates, driving test",
+    "contacts": [
+      { "kind": "web", "value": "www.jpj.gov.my" },
+      { "kind": "app", "value": "MyJPJ / MyGOV app" },
+      { "kind": "phone", "value": "03-8891 7000", "label": "Hotline" }
+    ],
+    "verified": true, "source": "PartyRock directory"
+  },
+  {
+    "id": "emergency-999", "name": "Emergency services (ambulance, Bomba, police)", "shortName": "999", "level": "emergency",
+    "handles": "Medical emergencies, accidents with injuries, fire, gas leaks, people trapped",
+    "contacts": [{ "kind": "phone", "value": "999", "label": "Emergency" }],
+    "verified": true, "source": "PartyRock directory"
+  },
+  {
+    "id": "klccc", "name": "Kuala Lumpur City Command Centre (KLCCC, DBKL)", "shortName": "KLCCC", "level": "local",
+    "handles": "Faulty traffic lights and traffic problems inside Kuala Lumpur",
+    "contacts": [
+      { "kind": "phone", "value": "1-800-88-1020", "label": "Hotline" },
+      { "kind": "email", "value": "klccc@dbkl.gov.my" }
+    ],
+    "verified": true, "source": "PartyRock directory"
+  },
+  {
+    "id": "swcorp", "name": "Perbadanan Pengurusan Sisa Pepejal dan Pembersihan Awam (SWCorp)", "shortName": "SWCorp", "level": "federal",
+    "handles": "Uncollected rubbish, illegal dumping and public cleanliness in KL, Putrajaya, Pahang, Johor, Melaka, Negeri Sembilan, Kedah and Perlis",
+    "contacts": [
+      { "kind": "web", "value": "swcorp.spab.gov.my" },
+      { "kind": "phone", "value": "1-800-88-7472", "label": "Hotline" },
+      { "kind": "whatsapp", "value": "013-210 7472" },
+      { "kind": "email", "value": "callcentre@swcorp.my" }
+    ],
+    "verified": true, "source": "PartyRock directory"
+  },
+  {
+    "id": "tnb", "name": "Tenaga Nasional Berhad (TNB)", "shortName": "TNB", "level": "utility",
+    "handles": "Power outages, electricity breakdowns and broken or dark streetlights in Peninsular Malaysia",
+    "contacts": [
+      { "kind": "phone", "value": "15454", "label": "TNB Careline" },
+      { "kind": "email", "value": "tnbcareline@tnb.com.my" },
+      { "kind": "app", "value": "myTNB app" },
+      { "kind": "web", "value": "www.mytnb.com.my" }
+    ],
+    "verified": true, "source": "PartyRock directory"
+  },
+  {
+    "id": "sesb", "name": "Sabah Electricity Sdn Bhd (SESB)", "shortName": "SESB", "level": "utility",
+    "handles": "Power outages and electricity supply in Sabah and Labuan",
+    "contacts": [], "verified": false
+  },
+  {
+    "id": "sarawak-energy", "name": "Sarawak Energy", "shortName": "Sarawak Energy", "level": "utility",
+    "handles": "Power outages and electricity supply in Sarawak",
+    "contacts": [], "verified": false
+  },
+  {
+    "id": "air-selangor", "name": "Pengurusan Air Selangor (Air Selangor)", "shortName": "Air Selangor", "level": "utility",
+    "handles": "No water, low pressure, burst pipes, dirty water and water bills in Selangor, Kuala Lumpur and Putrajaya",
+    "contacts": [
+      { "kind": "phone", "value": "15300", "label": "Contact Centre (24 hours)" },
+      { "kind": "app", "value": "Air Selangor app" },
+      { "kind": "web", "value": "www.airselangor.com" }
+    ],
+    "verified": true, "source": "PartyRock directory"
+  },
+  {
+    "id": "pbapp", "name": "Perbadanan Bekalan Air Pulau Pinang (PBAPP)", "shortName": "PBAPP", "level": "utility",
+    "handles": "No water, low pressure, burst pipes, dirty water and water bills in Penang",
+    "contacts": [
+      { "kind": "phone", "value": "04-255 8255", "label": "24-hour Call Centre" },
+      { "kind": "email", "value": "customer@pba.com.my" },
+      { "kind": "app", "value": "myPBA app" },
+      { "kind": "web", "value": "www.pba.com.my" }
+    ],
+    "verified": true, "source": "https://www.pba.com.my/", "verifiedAt": "2026-12-06"
+  },
+  { "id": "ranhill-saj", "name": "Ranhill SAJ", "shortName": "Ranhill SAJ", "level": "utility", "handles": "Water supply in Johor", "contacts": [], "verified": false },
+  { "id": "sada", "name": "Syarikat Air Darul Aman (SADA)", "shortName": "SADA", "level": "utility", "handles": "Water supply in Kedah", "contacts": [], "verified": false },
+  { "id": "air-kelantan", "name": "Air Kelantan Sdn Bhd (AKSB)", "shortName": "AKSB", "level": "utility", "handles": "Water supply in Kelantan", "contacts": [], "verified": false },
+  { "id": "samb", "name": "Syarikat Air Melaka Berhad (SAMB)", "shortName": "SAMB", "level": "utility", "handles": "Water supply in Melaka", "contacts": [], "verified": false },
+  { "id": "sains", "name": "Syarikat Air Negeri Sembilan (SAINS)", "shortName": "SAINS", "level": "utility", "handles": "Water supply in Negeri Sembilan", "contacts": [], "verified": false },
+  { "id": "paip", "name": "Pengurusan Air Pahang Berhad (PAIP)", "shortName": "PAIP", "level": "utility", "handles": "Water supply in Pahang", "contacts": [], "verified": false },
+  { "id": "lap", "name": "Lembaga Air Perak (LAP)", "shortName": "LAP", "level": "utility", "handles": "Water supply in Perak", "contacts": [], "verified": false },
+  { "id": "air-perlis", "name": "Perlis state water operator", "shortName": "Perlis water operator", "level": "utility", "handles": "Water supply in Perlis", "contacts": [], "verified": false },
+  { "id": "satu", "name": "Syarikat Air Terengganu (SATU)", "shortName": "SATU", "level": "utility", "handles": "Water supply in Terengganu", "contacts": [], "verified": false },
+  { "id": "jans", "name": "Jabatan Air Negeri Sabah (JANS)", "shortName": "JANS", "level": "state", "handles": "Water supply in Sabah", "contacts": [], "verified": false },
+  { "id": "sarawak-water", "name": "Sarawak water supply authority for your area (e.g. Kuching Water Board, LAKU)", "shortName": "Sarawak water authority", "level": "utility", "handles": "Water supply in Sarawak", "contacts": [], "verified": false },
+  { "id": "labuan-water", "name": "Labuan water supply authority", "shortName": "Labuan water authority", "level": "utility", "handles": "Water supply in Labuan", "contacts": [], "verified": false },
+  {
+    "id": "iwk", "name": "Indah Water Konsortium (IWK)", "shortName": "IWK", "level": "utility",
+    "handles": "Sewage overflow, blocked public sewers, bad smells from manholes or sewage plants",
+    "contacts": [
+      { "kind": "phone", "value": "03-2083 2828", "label": "Phone 8am-11pm" },
+      { "kind": "whatsapp", "value": "03-2083 2828", "label": "WhatsApp 24 hours" },
+      { "kind": "email", "value": "care@iwk.com.my" }
+    ],
+    "verified": true, "source": "PartyRock directory"
+  },
+  {
+    "id": "rapidkl", "name": "Rapid KL (Prasarana)", "shortName": "Rapid KL", "level": "utility",
+    "handles": "LRT, MRT, monorail and Rapid KL bus problems: delays, breakdowns, broken lifts or escalators, staff conduct, vandalism",
+    "contacts": [
+      { "kind": "phone", "value": "03-7885 2585" },
+      { "kind": "email", "value": "suggest@rapidkl.com.my" },
+      { "kind": "whatsapp", "value": "010-766 4472" },
+      { "kind": "app", "value": "MyRapid PULSE app" }
+    ],
+    "verified": true, "source": "PartyRock directory"
+  },
+  {
+    "id": "jas", "name": "Jabatan Alam Sekitar (JAS, Department of Environment)", "shortName": "JAS", "level": "federal",
+    "handles": "Open burning, factory smoke or odour, industrial river pollution, illegal dumping of scheduled waste",
+    "contacts": [
+      { "kind": "web", "value": "eaduan.doe.gov.my" },
+      { "kind": "app", "value": "myJAS Aduan app" },
+      { "kind": "phone", "value": "1-800-88-2727", "label": "Hotline" }
+    ],
+    "verified": true, "source": "PartyRock directory"
+  },
+  {
+    "id": "kpdn", "name": "Kementerian Perdagangan Dalam Negeri dan Kos Sara Hidup (KPDN)", "shortName": "KPDN", "level": "federal",
+    "handles": "Overpricing, no price tags, controlled items, misleading sales, undelivered online purchases",
+    "contacts": [
+      { "kind": "web", "value": "e-aduan.kpdn.gov.my" },
+      { "kind": "app", "value": "Ez ADU app" },
+      { "kind": "phone", "value": "1-800-886-800", "label": "Toll-free" }
+    ],
+    "verified": true, "source": "PartyRock directory"
+  },
+  {
+    "id": "mcmc", "name": "Suruhanjaya Komunikasi dan Multimedia Malaysia (MCMC)", "shortName": "MCMC", "level": "federal",
+    "handles": "Telco, mobile coverage, home internet, courier and postal complaints, after complaining to the provider",
+    "contacts": [
+      { "kind": "web", "value": "aduan.mcmc.gov.my" },
+      { "kind": "phone", "value": "1-800-188-030", "label": "Hotline" },
+      { "kind": "whatsapp", "value": "016-220 6262" },
+      { "kind": "email", "value": "aduanskmm@cmc.gov.my" }
+    ],
+    "verified": true, "source": "PartyRock directory"
+  },
+  {
+    "id": "jpn", "name": "Jabatan Pendaftaran Negara (JPN)", "shortName": "JPN", "level": "federal",
+    "handles": "Lost or damaged MyKad (a police report is needed)",
+    "contacts": [
+      { "kind": "web", "value": "www.jpn.gov.my" },
+      { "kind": "phone", "value": "03-8880 0000", "label": "Hotline" }
+    ],
+    "verified": true, "source": "PartyRock directory"
+  },
+  {
+    "id": "nsrc", "name": "National Scam Response Centre (NSRC)", "shortName": "NSRC", "level": "federal",
+    "handles": "Online scams where money was just transferred: call 997 immediately, then make a police report",
+    "contacts": [{ "kind": "phone", "value": "997", "label": "Call immediately" }],
+    "verified": true, "source": "PartyRock directory"
+  },
+  {
+    "id": "pdrm", "name": "Polis Diraja Malaysia (PDRM)", "shortName": "PDRM", "level": "federal",
+    "handles": "Non-emergency police matters: noisy neighbours, disturbances, suspicious activity, non-crime reports at the nearest police station",
+    "contacts": [{ "kind": "phone", "value": "999", "label": "Emergencies only" }],
+    "verified": true, "source": "PartyRock directory"
+  },
+  {
+    "id": "pdrm-kl", "name": "PDRM Kuala Lumpur (Kuala Lumpur Police)", "shortName": "PDRM KL", "level": "federal",
+    "handles": "Non-emergency police matters and non-crime reports (lost phone, documents, cards, road tax) in Kuala Lumpur",
+    "contacts": [
+      { "kind": "phone", "value": "03-2115 9999", "label": "Kuala Lumpur Police Hotline" },
+      { "kind": "web", "value": "ereporting.rmp.gov.my", "label": "Non-crime e-Reporting" },
+      { "kind": "phone", "value": "999", "label": "Emergencies only" }
+    ],
+    "verified": true, "source": "PartyRock directory"
+  },
+  {
+    "id": "jspt-kl", "name": "JSPT Kuala Lumpur (Traffic Police)", "shortName": "JSPT KL", "level": "federal",
+    "handles": "Traffic control and road closures on the day of events in Kuala Lumpur, traffic enquiries",
+    "contacts": [{ "kind": "phone", "value": "03-2071 9999", "label": "Operations Room" }],
+    "verified": true, "source": "PartyRock directory"
+  },
+  {
+    "id": "jps", "name": "Jabatan Pengairan dan Saliran (JPS)", "shortName": "JPS", "level": "federal",
+    "handles": "Rivers, flood mitigation, river overflow and flood-prone areas",
+    "contacts": [
+      { "kind": "web", "value": "water.spab.gov.my", "label": "Complaints via SISPAA" },
+      { "kind": "phone", "value": "999", "label": "Immediate flood danger" }
+    ],
+    "verified": true, "source": "PartyRock directory"
+  },
+  {
+    "id": "apad", "name": "Agensi Pengangkutan Awam Darat (APAD)", "shortName": "APAD", "level": "federal",
+    "handles": "Taxi, e-hailing, express bus and other land public transport operators (complain to the operator first)",
+    "contacts": [{ "kind": "web", "value": "www.apad.gov.my" }],
+    "verified": true, "source": "PartyRock directory"
+  },
+  {
+    "id": "llm", "name": "Lembaga Lebuhraya Malaysia (LLM) / highway concessionaire", "shortName": "LLM", "level": "federal",
+    "handles": "Damage and maintenance on tolled highways",
+    "contacts": [], "verified": false
+  },
+  {
+    "id": "bpa", "name": "Biro Pengaduan Awam (BPA, Public Complaints Bureau) via SISPAA", "shortName": "BPA", "level": "federal",
+    "handles": "No action after an earlier complaint, or issues without a clear agency (BPA forwards them to the right agency)",
+    "contacts": [
+      { "kind": "web", "value": "www.sispaa.gov.my" },
+      { "kind": "email", "value": "ppa@jpm.gov.my" },
+      { "kind": "phone", "value": "03-8000 8000", "label": "Hotline" }
+    ],
+    "verified": true, "source": "PartyRock directory"
+  },
+  {
+    "id": "legal-aid", "name": "Jabatan Bantuan Guaman (Legal Aid Department)", "shortName": "JBG", "level": "federal",
+    "handles": "Family or personal legal matters",
+    "contacts": [
+      { "kind": "web", "value": "www.jbg.gov.my" },
+      { "kind": "phone", "value": "03-8886 6600", "label": "Hotline" }
+    ],
+    "verified": true, "source": "PartyRock directory"
+  },
+  {
+    "id": "jkm", "name": "Jabatan Kebajikan Masyarakat (JKM)", "shortName": "JKM", "level": "federal",
+    "handles": "Family and welfare matters",
+    "contacts": [
+      { "kind": "web", "value": "www.jkm.gov.my" },
+      { "kind": "phone", "value": "15999", "label": "Talian Kasih" }
+    ],
+    "verified": true, "source": "PartyRock directory"
+  }
+]
