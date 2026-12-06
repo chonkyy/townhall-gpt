@@ -23,6 +23,7 @@ async function call<T>(method: string, path: string, body?: unknown, timeoutMs =
       const e = (data as ApiError | null)?.error;
       throw new ApiCallError(res.status, e?.code ?? "http_error", e?.message ?? `Request failed (${res.status})`);
     }
+    if (data === null) throw new ApiCallError(res.status, "bad_response", "Unexpected response from the server");
     return data as T;
   } catch (err) {
     if (err instanceof ApiCallError) throw err;

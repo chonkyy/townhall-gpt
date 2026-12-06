@@ -88,11 +88,19 @@ export class TownhallGptStack extends Stack {
       autoDeleteObjects: true,
     });
     const apiDomain = `${httpApi.apiId}.execute-api.${this.region}.amazonaws.com`;
+    // SPA routes (e.g. /track/TH-...) serve index.html. Done with a viewer-request function on the web
+    // behavior only: distribution-wide error responses would also turn API 404s into 200 HTML.
+    const spaRewrite = new cloudfront.Function(this, "SpaRewrite", {
+      runtime: cloudfront.FunctionRuntime.JS_2_0,
+      code: cloudfront.FunctionCode.fromInline(
+        "function handler(event) { var r = event.request; if (r.uri.indexOf('.') === -1) r.uri = '/index.html'; return r; }"),
+    });
     const dist = new cloudfront.Distribution(this, "Distribution", {
       defaultRootObject: "index.html",
       defaultBehavior: {
         origin: origins.S3BucketOrigin.withOriginAccessControl(web),
         viewerProtocolPolicy: cloudfront.ViewerProtocolPolicy.REDIRECT_TO_HTTPS,
+        functionAssociations: [{ function: spaRewrite, eventType: cloudfront.FunctionEventType.VIEWER_REQUEST }],
       },
       additionalBehaviors: {
         "/api/*": {
@@ -103,9 +111,6 @@ export class TownhallGptStack extends Stack {
           originRequestPolicy: cloudfront.OriginRequestPolicy.ALL_VIEWER_EXCEPT_HOST_HEADER,
         },
       },
-      errorResponses: [403, 404].map((httpStatus) => ({
-        httpStatus, responseHttpStatus: 200, responsePagePath: "/index.html", ttl: Duration.seconds(0),
-      })),
     });
 
     new s3deploy.BucketDeployment(this, "DeployWeb", {
