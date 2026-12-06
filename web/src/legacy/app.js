@@ -4,6 +4,8 @@
   const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   const api = window.THApi;
   const cards = window.THCards;
+  const I = window.THI18n;
+  const tr = (k) => I.t(k);
 
   // Conversations live in sessionStorage so a reload keeps them (design.md §7).
   // Each: { id, title, html, messages: [{role, text}], caseState }
@@ -14,8 +16,8 @@
   let busy = false;
   let files = [];        // attached file names (photo upload comes in Task 13)
   let voiceMode = false; // two-way spoken conversation
+  let voiceRun = 0;      // bumps on every start/stop so stale speech callbacks are ignored
   let listening = null;  // active SpeechRecognition
-  let voiceDone = false;
   let lang = "auto";     // preferred language: auto | en | ms | zh | ta
 
   function persist() {
@@ -34,6 +36,7 @@
     try { lang = localStorage.getItem(LANG_KEY) || "auto"; } catch (_) {}
   }
   const newId = () => "c" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+  const reduceMotion = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
   // ---------- Views ----------
   function show(view) {
@@ -46,7 +49,7 @@
   }
 
   function resetHome() {
-    if (busy) { toast("Please wait, I'm still working on your message."); return; }
+    if (busy) { toast(tr("wait")); return; }
     stopVoice(); stopDictation();
     currentConv = null;
     files = [];
@@ -79,7 +82,7 @@
   function openConv(id) {
     const c = convs.find((x) => x.id === id);
     if (!c) return;
-    if (busy) { toast("Please wait, I'm still working on your message."); return; }
+    if (busy) { toast(tr("wait")); return; }
     stopVoice(); stopDictation();
     currentConv = c;
     files = [];
@@ -111,13 +114,9 @@
     const list = [item].concat(loadRefs().filter((r) => r.ref !== c.ref)).slice(0, 20);
     try { localStorage.setItem(REFS_KEY, JSON.stringify(list)); } catch (_) {}
   }
-  // Page language: the chosen language, else the latest chat's detected language
-  const uiLang = (caseLang) => {
-    if (lang !== "auto") return lang;
-    if (caseLang) return caseLang;
-    const c = convs.find((x) => x.caseState && x.caseState.lang);
-    return (c && c.caseState.lang) || "en";
-  };
+  // Page language: the chosen language. On Auto the My reports list follows the UI (English),
+  // and a report's detail page follows the language the report was written in.
+  const uiLang = (caseLang) => (lang !== "auto" ? lang : caseLang || I.current());
   function renderReports(message) {
     $("reports").innerHTML = cards.trackPage(loadRefs(), uiLang(), message || "");
   }
@@ -182,31 +181,24 @@
   }
 
   function renderAgency() {
+    const rows = I.T[I.current()].ex.map((x) => `<dt>${esc(x[0])}</dt><dd>${esc(x[1])}</dd>`).join("");
     $("agency").innerHTML = `
-      <h2>Who handles this?</h2>
-      <p class="dim">Tell TownhallGPT what's wrong and where. It works out which body is responsible: a federal agency, a state body, your local council or a utility, anywhere in Malaysia.</p>
-      <div class="card"><h3>Examples</h3>
-        <dl class="kv">
-          <dt>Pothole on a town road</dt><dd>Your local council (for example MBPJ in Petaling Jaya, DBKL in Kuala Lumpur)</dd>
-          <dt>Pothole on a federal road</dt><dd>JKR (Public Works Department)</dd>
-          <dt>No water supply</dt><dd>Your state water operator</dd>
-          <dt>Uncollected rubbish</dt><dd>SWCorp or your local council, depending on the state</dd>
-          <dt>Power outage</dt><dd>TNB, SESB or Sarawak Energy</dd>
-          <dt>Overpricing</dt><dd>KPDN</dd>
-        </dl>
+      <h2>${esc(tr("agencyTitle"))}</h2>
+      <p class="dim">${esc(tr("agencyIntro"))}</p>
+      <div class="card"><h3>${esc(tr("examples"))}</h3>
+        <dl class="kv">${rows}</dl>
       </div>
-      <p class="dim">Demo. Not an official government service.</p>`;
+      <p class="dim">${esc(tr("demoShort"))}</p>`;
   }
 
   // ---------- Conversation ----------
-  function addMsg(role, html, spoken) {
+  function addMsg(role, html) {
     const el = document.createElement("div");
     el.className = "msg " + role;
     if (role === "user") el.textContent = html;
     else el.innerHTML = `<div class="bubble">${html}</div>`;
     $("thread").appendChild(el);
-    $("thread").scrollTop = $("thread").scrollHeight;
-    if (role === "bot" && voiceMode && spoken) speak(spoken);
+    scrollEnd();
     saveConv();
     return el;
   }
@@ -234,7 +226,7 @@
   // Cards from the API's blocks go above (emergency) and below (agency, confirm) the reply.
   async function say(text, extra) {
     const before = (extra && extra.before) || "", after = (extra && extra.after) || "";
-    const el = addMsg("bot", before + '<div class="reply streaming"></div>', plain(text));
+    const el = addMsg("bot", before + '<div class="reply streaming"></div>');
     const box = el.querySelector(".reply");
     const words = text.split(" ");
     const step = reduceMotion() ? 0 : 28;
@@ -258,11 +250,12 @@
   function addLoading() {
     const el = document.createElement("div");
     el.className = "msg bot";
-    el.innerHTML = '<div class="thinking" role="status"><img src="/assets/logo-128.png" alt="" class="spark"><span class="think-label">Thinking</span></div>';
+    el.innerHTML = '<div class="thinking" role="status"><img src="/assets/logo-128.png" alt="" class="spark"><span class="think-label"></span></div>';
     $("thread").appendChild(el);
     scrollEnd();
     const label = el.querySelector(".think-label");
-    const phrases = ["Reading your message", "Checking which agency is responsible", "Working out what to ask next"];
+    label.textContent = tr("think");
+    const phrases = tr("phrases");
     let n = 0;
     const timer = setInterval(() => { label.textContent = phrases[n++ % phrases.length]; }, 1100);
     el.stop = () => { clearInterval(timer); el.remove(); };
@@ -270,8 +263,11 @@
   }
 
   // Send the conversation to the API. The last message in currentConv.messages is the user's.
+  // In voice mode the reply is spoken, then the mic opens again so the conversation continues.
   async function ask() {
     busy = true;
+    const run = voiceRun;
+    if (voiceMode) setVoiceState("thinking");
     const loader = addLoading();
     let res;
     try {
@@ -279,9 +275,8 @@
     } catch (err) {
       loader.stop();
       busy = false;
-      addMsg("bot", '<p class="dim">Sorry, I couldn\'t reach the assistant just now.</p><div class="chips inline"><button class="chip" data-retry="1">Retry</button></div>',
-        "Sorry, I couldn't reach the assistant just now.");
-      if (voiceMode) stopVoice();
+      addMsg("bot", `<p class="dim">${esc(tr("error"))}</p><div class="chips inline"><button class="chip" data-retry="1">${esc(tr("retry"))}</button></div>`);
+      if (voiceMode && run === voiceRun) { await speak(tr("error")); listen(run); }
       return;
     }
     loader.stop();
@@ -290,9 +285,11 @@
     const blocks = res.blocks || [];
     // A new confirm card (or leaving the confirming stage) retires the older ones
     if (blocks.some((b) => b.type === "confirm_card") || currentConv.caseState.stage !== "confirming") retireConfirmCards();
+    const talking = voiceMode && run === voiceRun ? speak(plain(res.reply)) : null;
     await say(res.reply, cards.renderBlocks(blocks, currentConv.caseState, cardLang()));
     busy = false;
     saveConv();
+    if (talking) { await talking; listen(run); }
   }
 
   // Card language: the user's chosen language, else the language the model detected
@@ -323,6 +320,7 @@
     const L = cardLang();
     const t = cards.tstrings(L);
     const agencyName = (conv.caseState.routing && conv.caseState.routing.primary.name) || "";
+    const run = voiceRun;
     busy = true;
     card.querySelectorAll("button, input").forEach((b) => b.setAttribute("disabled", ""));
     const el = addMsg("bot", cards.submitPipeline(agencyName, L));
@@ -341,6 +339,7 @@
       busy = false;
       saveConv();
       toast(t.submitFailed);
+      if (voiceMode && run === voiceRun) { await speak(t.submitFailed); listen(run); }
       return;
     }
     await wait(reduceMotion() ? 0 : 450);
@@ -357,7 +356,11 @@
       saveConv();
     } else persist();
     busy = false;
-    if (voiceMode) { voiceDone = true; speak(t.submittedTitle + ". " + t.refLabel + " " + c.ref.split("").join(" ")); }
+    // Filing ends the voice conversation: read out the reference, then close the mic
+    if (voiceMode && run === voiceRun) {
+      await speak(t.submittedTitle + ". " + t.refLabel + " " + c.ref.split("").join(" "));
+      if (run === voiceRun) stopVoice();
+    }
   }
 
   async function handleText(text) {
@@ -370,6 +373,7 @@
       return;
     }
     $("main").dataset.mode = "chat";
+    hidePromptSearch();
     ensureConv(text);
     const full = text + (files.length ? `\nAttached: ${files.join(", ")}` : "");
     addMsg("user", full);
@@ -400,30 +404,42 @@
   }
 
   // ---------- Wiring ----------
-  // Demo openers from design.md §10 (scenarios A, B, C and the backup)
-  const suggestions = [
-    ["", "There's a huge pothole on Jalan SS2/24 near the SS2 morning market in PJ"],
-    ["", "Bila lori sampah datang ke Taman Tun Dr Ismail?"],
-    ["", "No water in my house in Bayan Lepas since 6am"],
-    ["", "Lampu jalan rosak di Jalan Tun Razak sejak seminggu"],
-    ["", "Kedai ni jual minyak masak lebih mahal dari harga kawalan"]
-  ];
-  $("chips").innerHTML = suggestions.map((s, i) => `<button class="chip" data-sug="${i}">${esc(s[1])}</button>`).join("");
+  // Demo openers from design.md §10 (scenarios A, B, C and the backup), shown in the UI language
+  const suggestions = () => I.T[I.current()].sug;
+  function renderChips() {
+    $("chips").innerHTML = suggestions().map((s, i) => `<button class="chip" data-sug="${i}">${esc(s)}</button>`).join("");
+  }
 
   // ----- Language -----
+  // Speech recognition uses SPEECH_LANG; speech synthesis uses SPEAK_LANG (Tamil voices are usually ta-IN).
   const SPEECH_LANG = { auto: "en-MY", en: "en-MY", ms: "ms-MY", zh: "zh-CN", ta: "ta-MY" };
-  $("langSelect").value = lang;
+  const SPEAK_LANG = { auto: "en-GB", en: "en-GB", ms: "ms-MY", zh: "zh-CN", ta: "ta-IN" };
+  function applyLang() {
+    I.apply(lang);
+    renderChips();
+    renderLists();
+    if (!$("view-agency").hidden) renderAgency();
+    if (!$("view-reports").hidden) renderReports();
+    setCollapsedLabel();
+    $("menuBtn").title = tr("openSidebar");
+    syncVoiceUI();
+    if (sOpen) renderSearch();
+    updatePromptSearch();
+  }
   $("langSelect").addEventListener("change", (e) => {
     lang = e.target.value;
     try { localStorage.setItem(LANG_KEY, lang); } catch (_) {}
+    applyLang();
+    // Restart the mic so it listens in the new language
+    if (voiceMode && listening) { const r = listening.rec; listening = null; try { r.abort(); } catch (_) {} }
   });
 
   // ----- Composer -----
   const input = $("input");
   function syncComposer() {
     const has = input.value.trim().length > 0;
-    $("sendBtn").hidden = !has;
-    $("voiceBtn").hidden = has;
+    $("sendBtn").hidden = !has || voiceMode;
+    $("voiceBtn").hidden = has && !voiceMode;
     // Measure the natural height. scrollHeight rounds down, which at fractional zoom levels
     // made the box 1px too short, so a scrollbar appeared and pushed the placeholder out of view.
     input.style.height = "auto";
@@ -432,14 +448,26 @@
     input.style.overflowY = natural > 140 ? "auto" : "hidden";
     input.scrollTop = 0;
   }
-  input.addEventListener("input", syncComposer);
+  input.addEventListener("input", () => { syncComposer(); updatePromptSearch(); });
   window.addEventListener("resize", syncComposer); // browser zoom fires resize
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(syncComposer);
   input.addEventListener("keydown", (e) => {
+    if (psOpen()) {
+      if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+        e.preventDefault();
+        if (!psItems.length) return;
+        psSel = (psSel + (e.key === "ArrowDown" ? 1 : -1) + psItems.length) % psItems.length;
+        renderPromptSearch();
+        return;
+      }
+      if (e.key === "Escape") { e.preventDefault(); input.value = ""; syncComposer(); hidePromptSearch(); return; }
+      if (e.key === "Enter" && !e.shiftKey && psItems.length) { e.preventDefault(); runPromptItem(psSel); return; }
+    }
     if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); $("composer").requestSubmit(); }
   });
   $("composer").addEventListener("submit", (e) => {
     e.preventDefault();
+    if (voiceMode) return;
     const text = input.value.trim();
     if (!text) return;
     stopDictation();
@@ -449,9 +477,8 @@
   });
 
   function renderAttached() {
-    const a = $("attached");
-    a.innerHTML = files.map((f, i) => `<span class="file-tag">${esc(f)}<button type="button" data-rm="${i}" aria-label="Remove ${esc(f)}">×</button></span>`).join("")
-      ;
+    $("attached").innerHTML = files.map((f, i) =>
+      `<span class="file-tag">${esc(f)}<button type="button" data-rm="${i}" aria-label="${esc(tr("remove"))} ${esc(f)}">×</button></span>`).join("");
   }
 
   // + menu
@@ -460,7 +487,10 @@
     $("plusBtn").setAttribute("aria-expanded", String(open));
   }
   $("plusBtn").addEventListener("click", (e) => { e.stopPropagation(); toggleMenu($("plusMenu").hidden); });
-  document.addEventListener("click", (e) => { if (!e.target.closest(".plus-wrap")) toggleMenu(false); });
+  document.addEventListener("click", (e) => {
+    if (!e.target.closest(".plus-wrap")) toggleMenu(false);
+    if (!e.target.closest("#promptSearch") && !e.target.closest("#composer")) hidePromptSearch();
+  });
   document.addEventListener("keydown", (e) => { if (e.key === "Escape") toggleMenu(false); });
   $("files").addEventListener("change", (e) => {
     files = files.concat(Array.from(e.target.files).map((f) => f.name));
@@ -469,12 +499,80 @@
     toggleMenu(false);
   });
 
+  // ----- Search from the prompt bar -----
+  // Typing "search <words>" (or "search (words)", "cari", "搜索", "தேடு") shows matches under the bar.
+  const SEARCH_RE = /^\s*(search|cari|搜索|查找|தேடு)(?=$|[\s:：(（])\s*[:：]?\s*[(（]?\s*(.*?)\s*[)）]?\s*$/i;
+  let psItems = [], psSel = 0;
+  const psOpen = () => !$("promptSearch").hidden;
+
+  // Shared by the search palette and the prompt-bar search
+  function searchItems(query, tab) {
+    const q = query.trim().toLowerCase();
+    const has = (...t) => !q || t.join(" ").toLowerCase().includes(q);
+    const out = [];
+    if (tab === "all" || tab === "chats")
+      convs.filter((c) => has(c.title, ...(c.messages || []).map((m) => m.text))).forEach((c) =>
+        out.push({ group: tr("chats"), label: c.title, hint: "", run: () => openConv(c.id) }));
+    if (tab === "all" && has("who handles this", "agency", "agencies", tr("agency")))
+      out.push({ group: tr("pages"), label: tr("agency"), hint: "", run: () => { renderAgency(); show("agency"); } });
+    if (tab === "all" && has("my reports", "reports", tr("reports")))
+      out.push({ group: tr("pages"), label: tr("reports"), hint: "", run: () => openReports() });
+    if (tab === "all" && has("new report", "new", "report a problem", tr("newReport")))
+      out.push({ group: tr("actions"), label: tr("newReport"), hint: "", run: () => resetHome() });
+    return out;
+  }
+
+  function resultsHtml(items, sel) {
+    let last = "", html = "";
+    items.forEach((it, i) => {
+      if (it.group !== last) { html += '<div class="sgroup">' + esc(it.group) + "</div>"; last = it.group; }
+      html += '<button type="button" class="sitem' + (i === sel ? " sel" : "") + '" data-si="' + i + '"><span>' + esc(it.label) + "</span>" + (it.hint ? "<small>" + esc(it.hint) + "</small>" : "") + "</button>";
+    });
+    return html;
+  }
+
+  function updatePromptSearch() {
+    const m = voiceMode ? null : input.value.match(SEARCH_RE);
+    if (!m) return hidePromptSearch();
+    psItems = searchItems(m[2] || "", "all");
+    psSel = 0;
+    renderPromptSearch();
+    $("promptSearch").hidden = false;
+    $("main").classList.add("searching");
+  }
+  function renderPromptSearch() {
+    const box = $("promptSearch");
+    const head = `<div class="ps-head">${esc(tr("searchHint"))}</div>`;
+    box.innerHTML = head + (psItems.length ? resultsHtml(psItems, psSel) : `<div class="sempty">${esc(tr("noResults"))}</div>`);
+    const el = box.querySelector(".sitem.sel"); if (el) el.scrollIntoView({ block: "nearest" });
+  }
+  function hidePromptSearch() {
+    $("promptSearch").hidden = true;
+    $("main").classList.remove("searching");
+  }
+  function runPromptItem(i) {
+    const it = psItems[i];
+    if (!it) return;
+    input.value = "";
+    syncComposer();
+    hidePromptSearch();
+    it.run();
+  }
+  $("promptSearch").addEventListener("click", (e) => {
+    const b = e.target.closest(".sitem");
+    if (b) runPromptItem(+b.dataset.si);
+  });
+  $("promptSearch").addEventListener("mousemove", (e) => {
+    const b = e.target.closest(".sitem");
+    if (b && +b.dataset.si !== psSel) { psSel = +b.dataset.si; $("promptSearch").querySelectorAll(".sitem").forEach((x) => x.classList.toggle("sel", x === b)); }
+  });
+
   // ----- Speech -----
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
   const canSpeak = "speechSynthesis" in window;
 
   function makeRecognizer(continuous) {
-    if (!SR) { toast("Speech input isn't supported in this browser. Try Chrome or Edge."); return null; }
+    if (!SR) { toast(tr("noSpeech")); return null; }
     const r = new SR();
     r.lang = SPEECH_LANG[lang] || "en-MY";
     r.interimResults = true;
@@ -503,95 +601,135 @@
       input.value = base + finalText + interim;
       syncComposer();
     };
-    rec.onerror = (e) => { if (e.error !== "no-speech" && e.error !== "aborted") toast("Dictation error: " + e.error); };
+    rec.onerror = (e) => { if (e.error !== "no-speech" && e.error !== "aborted") toast(tr("dictErr") + e.error); };
     rec.onend = () => { listening = null; $("dictateBtn").classList.remove("on"); input.focus(); };
     listening = { kind: "dictate", rec };
     $("dictateBtn").classList.add("on");
     rec.start();
   });
 
-  // Voice conversation: you talk, TownhallGPT talks back
-  function setVoiceState(t) { $("voiceState").textContent = t; }
-  function speak(text) {
-    if (!canSpeak) return;
-    speechSynthesis.cancel();
-    const u = new SpeechSynthesisUtterance(text);
-    u.lang = lang === "auto" || lang === "en" ? "en-GB" : SPEECH_LANG[lang];
-    u.onstart = () => setVoiceState("Speaking…");
-    u.onend = () => { if (voiceMode && !busy) { if (voiceDone) stopVoice(); else listen(); } };
-    speechSynthesis.speak(u);
+  // ----- Voice conversation: you talk, TownhallGPT talks back, then it listens again -----
+  let voiceState = "listening";
+  function setVoiceState(state, text) {
+    voiceState = state;
+    $("voiceOrb").dataset.state = state;
+    $("voiceState").textContent = text || tr(state);
   }
-  function listen() {
-    if (!voiceMode) return;
+
+  function syncVoiceUI() {
+    const on = voiceMode;
+    $("composer").classList.toggle("voice-on", on);
+    $("voiceCenter").hidden = !on;
+    $("voiceIcon").setAttribute("href", on ? "#i-x" : "#i-wave");
+    const label = on ? tr("endVoice") : tr("voice");
+    $("voiceBtn").setAttribute("aria-label", label);
+    $("voiceBtn").title = label;
+    $("voiceBtn").classList.toggle("on", on);
+    if (on) $("voiceState").textContent = tr(voiceState);
+    syncComposer();
+  }
+
+  function pickVoice(code) {
+    const voices = canSpeak ? speechSynthesis.getVoices() : [];
+    const base = code.split("-")[0];
+    return voices.find((v) => v.lang.replace("_", "-") === code) ||
+      voices.find((v) => v.lang.toLowerCase().startsWith(base)) || null;
+  }
+
+  // Speak text and resolve when finished. Long text is split into sentences because
+  // Chrome stops long utterances after about 15 seconds without firing "end".
+  function speak(text) {
+    return new Promise((resolve) => {
+      if (!canSpeak || !text.trim()) return resolve();
+      speechSynthesis.cancel();
+      const run = voiceRun;
+      const code = SPEAK_LANG[lang] || "en-GB";
+      const voice = pickVoice(code);
+      const parts = text.replace(/\s+/g, " ").match(/[^.!?。！？]+[.!?。！？]*\s*/g) || [text];
+      const chunks = [];
+      parts.forEach((p) => {
+        while (p.length > 220) { const cut = p.lastIndexOf(" ", 220) > 50 ? p.lastIndexOf(" ", 220) : 220; chunks.push(p.slice(0, cut)); p = p.slice(cut); }
+        if (p.trim()) chunks.push(p);
+      });
+      let left = chunks.length, done = false;
+      const finish = () => { if (!done) { done = true; clearTimeout(guard); resolve(); } };
+      // Safety net in case the browser never fires "end"
+      const guard = setTimeout(finish, 4000 + text.length * 120);
+      setVoiceState("speaking");
+      chunks.forEach((c) => {
+        const u = new SpeechSynthesisUtterance(c.trim());
+        u.lang = code;
+        if (voice) u.voice = voice;
+        u.onend = u.onerror = () => { if (--left <= 0 || run !== voiceRun) finish(); };
+        speechSynthesis.speak(u);
+      });
+    });
+  }
+
+  function listen(run) {
+    if (!voiceMode || run !== voiceRun || busy) return;
     const rec = makeRecognizer(false);
     if (!rec) return stopVoice();
-    let heard = "";
-    rec.onresult = (e) => { heard = e.results[0][0].transcript; };
-    rec.onerror = (e) => { if (e.error === "not-allowed") { toast("Microphone permission is blocked."); stopVoice(); } };
+    let heard = "", fatal = false;
+    rec.onresult = (e) => {
+      heard = Array.from(e.results).map((r) => r[0].transcript).join("");
+      setVoiceState("listening", heard);
+    };
+    rec.onerror = (e) => {
+      if (e.error === "not-allowed" || e.error === "service-not-allowed") { fatal = true; toast(tr("micBlocked")); stopVoice(); }
+      else if (e.error === "language-not-supported") { fatal = true; toast(tr("noSpeech")); stopVoice(); }
+    };
     rec.onend = () => {
-      listening = null;
-      if (!voiceMode) return;
-      if (heard) { setVoiceState("Thinking…"); handleText(heard); }
-      else listen(); // nothing heard, keep listening
+      if (listening && listening.rec === rec) listening = null;
+      if (fatal || !voiceMode || run !== voiceRun) return;
+      if (heard.trim()) handleText(heard.trim());
+      else setTimeout(() => listen(run), 150); // nothing heard (or language changed): keep listening
     };
     listening = { kind: "voice", rec };
-    setVoiceState("Listening…");
-    rec.start();
+    setVoiceState("listening");
+    try { rec.start(); } catch (_) { setTimeout(() => listen(run), 300); }
   }
-  function startVoice() {
-    if (!SR) return toast("Voice conversation isn't supported in this browser. Try Chrome or Edge.");
+
+  async function startVoice() {
+    if (!SR) return toast(tr("noVoice"));
     stopDictation();
-    voiceMode = true; voiceDone = false;
-    $("voiceBar").hidden = false;
-    $("voiceBtn").classList.add("on");
+    hidePromptSearch();
+    voiceMode = true;
+    const run = ++voiceRun;
+    syncVoiceUI();
     if (!currentConv) {
       $("main").dataset.mode = "chat";
-      addMsg("bot", "I'm listening. Tell me your problem.", "I'm listening. Tell me your problem.");
+      addMsg("bot", esc(tr("listenOpen")));
+      await speak(tr("listenOpen"));
     }
+    if (!busy) listen(run);
   }
+
   function stopVoice() {
+    voiceRun++;
     voiceMode = false;
     if (canSpeak) speechSynthesis.cancel();
     if (listening && listening.kind === "voice") { try { listening.rec.abort(); } catch (_) {} listening = null; }
-    $("voiceBar").hidden = true;
-    $("voiceBtn").classList.remove("on");
+    setVoiceState("listening");
+    syncVoiceUI();
   }
+  if (canSpeak) speechSynthesis.getVoices(); // warm up the voice list (loads async in Chrome)
+
   $("voiceBtn").addEventListener("click", () => (voiceMode ? stopVoice() : startVoice()));
-  $("voiceEnd").addEventListener("click", stopVoice);
   $("menuBtn").addEventListener("click", () => {
     if (window.matchMedia("(max-width: 800px)").matches) $("sidebar").classList.add("open");
     else setCollapsed(false);
   });
+
   // ----- Search palette -----
   const ov = $("searchOverlay"), modal = $("searchModal"), backdrop = $("searchBackdrop"), sInput = $("searchInput");
   const EASE = "cubic-bezier(.2, .8, .2, 1)";
   let sTab = "all", sSel = 0, sItems = [], sOpen = false, sAnim = null, sOrigin = null;
-  const reduceMotion = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-
-  const searchData = () => {
-    const q = sInput.value.trim().toLowerCase();
-    const has = (...t) => !q || t.join(" ").toLowerCase().includes(q);
-    const out = [];
-    if (sTab === "all" || sTab === "chats")
-      convs.filter((c) => has(c.title, ...(c.messages || []).map((m) => m.text))).forEach((c) =>
-        out.push({ group: "Chats", label: c.title, hint: "", run: () => openConv(c.id) }));
-    if (sTab === "all" && has("who handles this", "agency", "agencies"))
-      out.push({ group: "Pages", label: "Who handles this?", hint: "", run: () => { renderAgency(); show("agency"); } });
-    if ((sTab === "all") && has("new report", "new", "report a problem"))
-      out.push({ group: "Actions", label: "New report", hint: "", run: () => resetHome() });
-    return out;
-  };
 
   function renderSearch() {
-    sItems = searchData();
+    sItems = searchItems(sInput.value, sTab);
     if (sSel >= sItems.length) sSel = Math.max(0, sItems.length - 1);
-    if (!sItems.length) { $("searchResults").innerHTML = '<div class="sempty">No results</div>'; return; }
-    let last = "", html = "";
-    sItems.forEach((it, i) => {
-      if (it.group !== last) { html += '<div class="sgroup">' + esc(it.group) + "</div>"; last = it.group; }
-      html += '<button type="button" class="sitem' + (i === sSel ? " sel" : "") + '" data-si="' + i + '"><span>' + esc(it.label) + "</span>" + (it.hint ? "<small>" + esc(it.hint) + "</small>" : "") + "</button>";
-    });
-    $("searchResults").innerHTML = html;
+    $("searchResults").innerHTML = sItems.length ? resultsHtml(sItems, sSel) : `<div class="sempty">${esc(tr("noResults"))}</div>`;
   }
 
   function startTransform() {
@@ -607,8 +745,7 @@
   function openSearch() {
     if (sOpen) return;
     sOpen = true;
-    const btn = $("navSearch");
-    sOrigin = btn.getBoundingClientRect();
+    sOrigin = $("navSearch").getBoundingClientRect();
     sTab = "all"; sSel = 0; sInput.value = "";
     document.querySelectorAll(".stab").forEach((t) => t.classList.toggle("active", t.dataset.tab === "all"));
     renderSearch();
@@ -662,7 +799,7 @@
   });
   $("searchResults").addEventListener("mousemove", (e) => {
     const b = e.target.closest(".sitem");
-    if (b && +b.dataset.si !== sSel) { sSel = +b.dataset.si; document.querySelectorAll(".sitem").forEach((x) => x.classList.toggle("sel", x === b)); }
+    if (b && +b.dataset.si !== sSel) { sSel = +b.dataset.si; $("searchResults").querySelectorAll(".sitem").forEach((x) => x.classList.toggle("sel", x === b)); }
   });
   document.addEventListener("keydown", (e) => {
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") { e.preventDefault(); sOpen ? closeSearch() : openSearch(); return; }
@@ -673,18 +810,21 @@
       if (!sItems.length) return;
       sSel = (sSel + (e.key === "ArrowDown" ? 1 : -1) + sItems.length) % sItems.length;
       renderSearch();
-      const el = document.querySelector(".sitem.sel"); if (el) el.scrollIntoView({ block: "nearest" });
+      const el = $("searchResults").querySelector(".sitem.sel"); if (el) el.scrollIntoView({ block: "nearest" });
     } else if (e.key === "Enter") { e.preventDefault(); runSearchItem(sSel); }
   });
 
   // Collapse / expand sidebar (desktop collapses to an icon strip, mobile slides it away)
   const sidebar = $("sidebar");
   const isMobile = () => window.matchMedia("(max-width: 800px)").matches;
-  function setCollapsed(c) {
-    sidebar.classList.toggle("collapsed", c);
-    const label = c ? "Expand sidebar" : "Collapse sidebar";
+  function setCollapsedLabel() {
+    const label = tr(sidebar.classList.contains("collapsed") ? "expandSidebar" : "collapseSidebar");
     $("sideToggle").setAttribute("aria-label", label);
     $("sideToggle").title = label;
+  }
+  function setCollapsed(c) {
+    sidebar.classList.toggle("collapsed", c);
+    setCollapsedLabel();
     try { localStorage.setItem("sidebarCollapsed", c ? "1" : "0"); } catch (_) {}
   }
   $("sideToggle").addEventListener("click", () => {
@@ -715,7 +855,7 @@
     else if (t.dataset.say) { input.value = t.dataset.say; $("composer").requestSubmit(); }
     else if (t.dataset.conv) openConv(t.dataset.conv);
     else if (t.dataset.rm) { files.splice(+t.dataset.rm, 1); renderAttached(); }
-    else if (t.dataset.sug) { input.value = suggestions[t.dataset.sug][1]; $("composer").requestSubmit(); }
+    else if (t.dataset.sug) { input.value = suggestions()[t.dataset.sug]; $("composer").requestSubmit(); }
     else if (t.dataset.view === "home") resetHome();
     else if (t.dataset.view === "reports") openReports();
     else if (t.dataset.view === "agency") { renderAgency(); show("agency"); }
@@ -735,11 +875,9 @@
 
   restore();
   $("langSelect").value = lang;
-  renderLists();
-  syncComposer();
+  applyLang();
   // Deep link: /track/TH-YYYYMMDD-XXXX (read before show() resets the path)
   const deep = location.pathname.match(/^\/track\/([^/]+)/);
   if (currentConv) openConv(currentConv.id); else show("home");
   if (deep) openTrack(decodeURIComponent(deep[1]));
 })();
-
