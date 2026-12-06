@@ -384,3 +384,14 @@ a.chip.contact:hover .ck { color: var(--accent-soft); }
 .ref-inline { color: var(--text); }
 .feed li > div { margin-top: 2px; }
 @media (max-width: 800px) { .ref-num { font-size: 16px; letter-spacing: 0; } .steps .step { font-size: 11px; } }
+
+/* Delivery channels */
+.delivered-via { margin: 6px 0 0; }
+.agency-card .emergency-call { margin-top: 10px; }
+.handoff-only { margin: 10px 0 8px; }
+.handoff-step { margin-top: 10px; }
+.handoff-text { width: 100%; box-sizing: border-box; margin: 6px 0 4px; padding: 10px; font: inherit; font-size: 13px; line-height: 1.45;
+  border: 1px solid var(--muted-line); border-radius: 10px; background: var(--bg); color: inherit; resize: vertical; }
+.handoff-step .confirm-actions { flex-wrap: wrap; }
+.handoff-step a.btn, .agency-card a.btn { text-decoration: none; display: inline-flex; align-items: center; }
+.handoff-step a.btn:not(.primary), .agency-card a.btn:not(.primary) { color: var(--text); }

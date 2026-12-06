@@ -9,7 +9,7 @@
     "verified": true, "source": "PartyRock directory"
   },
   {
-    "id": "jpj", "name": "Jabatan Pengangkutan Jalan (JPJ)", "shortName": "JPJ", "level": "federal",
+    "id": "jpj", "dirId": "PJY-013", "name": "Jabatan Pengangkutan Jalan (JPJ)", "shortName": "JPJ", "level": "federal",
     "handles": "Driving licence, road tax, vehicle registration, number plates, driving test",
     "contacts": [
       { "kind": "web", "value": "www.jpj.gov.my" },
@@ -45,7 +45,7 @@
     "verified": true, "source": "PartyRock directory"
   },
   {
-    "id": "tnb", "name": "Tenaga Nasional Berhad (TNB)", "shortName": "TNB", "level": "utility",
+    "id": "tnb", "dirId": "JHR-033", "name": "Tenaga Nasional Berhad (TNB)", "shortName": "TNB", "level": "utility",
     "handles": "Power outages, electricity breakdowns and broken or dark streetlights in Peninsular Malaysia",
     "contacts": [
       { "kind": "phone", "value": "15454", "label": "TNB Careline" },
@@ -56,17 +56,17 @@
     "verified": true, "source": "PartyRock directory"
   },
   {
-    "id": "sesb", "name": "Sabah Electricity Sdn Bhd (SESB)", "shortName": "SESB", "level": "utility",
+    "id": "sesb", "dirId": "SBH-028", "name": "Sabah Electricity Sdn Bhd (SESB)", "shortName": "SESB", "level": "utility",
     "handles": "Power outages and electricity supply in Sabah and Labuan",
     "contacts": [], "verified": false
   },
   {
-    "id": "sarawak-energy", "name": "Sarawak Energy", "shortName": "Sarawak Energy", "level": "utility",
+    "id": "sarawak-energy", "dirId": "SWK-026", "name": "Sarawak Energy", "shortName": "Sarawak Energy", "level": "utility",
     "handles": "Power outages and electricity supply in Sarawak",
     "contacts": [], "verified": false
   },
   {
-    "id": "air-selangor", "name": "Pengurusan Air Selangor (Air Selangor)", "shortName": "Air Selangor", "level": "utility",
+    "id": "air-selangor", "dirId": "SGR-032", "name": "Pengurusan Air Selangor (Air Selangor)", "shortName": "Air Selangor", "level": "utility",
     "handles": "No water, low pressure, burst pipes, dirty water and water bills in Selangor, Kuala Lumpur and Putrajaya",
     "contacts": [
       { "kind": "phone", "value": "15300", "label": "Contact Centre (24 hours)" },
@@ -76,7 +76,7 @@
     "verified": true, "source": "PartyRock directory"
   },
   {
-    "id": "pbapp", "name": "Perbadanan Bekalan Air Pulau Pinang (PBAPP)", "shortName": "PBAPP", "level": "utility",
+    "id": "pbapp", "dirId": "PNG-021", "name": "Perbadanan Bekalan Air Pulau Pinang (PBAPP)", "shortName": "PBAPP", "level": "utility",
     "handles": "No water, low pressure, burst pipes, dirty water and water bills in Penang",
     "contacts": [
       { "kind": "phone", "value": "04-255 8255", "label": "24-hour Call Centre" },
@@ -86,20 +86,20 @@
     ],
     "verified": true, "source": "https://www.pba.com.my/", "verifiedAt": "2026-12-06"
   },
-  { "id": "ranhill-saj", "name": "Ranhill SAJ", "shortName": "Ranhill SAJ", "level": "utility", "handles": "Water supply in Johor", "contacts": [], "verified": false },
-  { "id": "sada", "name": "Syarikat Air Darul Aman (SADA)", "shortName": "SADA", "level": "utility", "handles": "Water supply in Kedah", "contacts": [], "verified": false },
-  { "id": "air-kelantan", "name": "Air Kelantan Sdn Bhd (AKSB)", "shortName": "AKSB", "level": "utility", "handles": "Water supply in Kelantan", "contacts": [], "verified": false },
-  { "id": "samb", "name": "Syarikat Air Melaka Berhad (SAMB)", "shortName": "SAMB", "level": "utility", "handles": "Water supply in Melaka", "contacts": [], "verified": false },
-  { "id": "sains", "name": "Syarikat Air Negeri Sembilan (SAINS)", "shortName": "SAINS", "level": "utility", "handles": "Water supply in Negeri Sembilan", "contacts": [], "verified": false },
-  { "id": "paip", "name": "Pengurusan Air Pahang Berhad (PAIP)", "shortName": "PAIP", "level": "utility", "handles": "Water supply in Pahang", "contacts": [], "verified": false },
-  { "id": "lap", "name": "Lembaga Air Perak (LAP)", "shortName": "LAP", "level": "utility", "handles": "Water supply in Perak", "contacts": [], "verified": false },
-  { "id": "air-perlis", "name": "Perlis state water operator", "shortName": "Perlis water operator", "level": "utility", "handles": "Water supply in Perlis", "contacts": [], "verified": false },
-  { "id": "satu", "name": "Syarikat Air Terengganu (SATU)", "shortName": "SATU", "level": "utility", "handles": "Water supply in Terengganu", "contacts": [], "verified": false },
-  { "id": "jans", "name": "Jabatan Air Negeri Sabah (JANS)", "shortName": "JANS", "level": "state", "handles": "Water supply in Sabah", "contacts": [], "verified": false },
+  { "id": "ranhill-saj", "dirId": "JHR-032", "name": "Ranhill SAJ", "shortName": "Ranhill SAJ", "level": "utility", "handles": "Water supply in Johor", "contacts": [], "verified": false },
+  { "id": "sada", "dirId": "KDH-023", "name": "Syarikat Air Darul Aman (SADA)", "shortName": "SADA", "level": "utility", "handles": "Water supply in Kedah", "contacts": [], "verified": false },
+  { "id": "air-kelantan", "dirId": "KTN-028", "name": "Air Kelantan Sdn Bhd (AKSB)", "shortName": "AKSB", "level": "utility", "handles": "Water supply in Kelantan", "contacts": [], "verified": false },
+  { "id": "samb", "dirId": "MLK-023", "name": "Syarikat Air Melaka Berhad (SAMB)", "shortName": "SAMB", "level": "utility", "handles": "Water supply in Melaka", "contacts": [], "verified": false },
+  { "id": "sains", "dirId": "NSN-026", "name": "Syarikat Air Negeri Sembilan (SAINS)", "shortName": "SAINS", "level": "utility", "handles": "Water supply in Negeri Sembilan", "contacts": [], "verified": false },
+  { "id": "paip", "dirId": "PHG-028", "name": "Pengurusan Air Pahang Berhad (PAIP)", "shortName": "PAIP", "level": "utility", "handles": "Water supply in Pahang", "contacts": [], "verified": false },
+  { "id": "lap", "dirId": "PRK-029", "name": "Lembaga Air Perak (LAP)", "shortName": "LAP", "level": "utility", "handles": "Water supply in Perak", "contacts": [], "verified": false },
+  { "id": "air-perlis", "dirId": "PLS-020", "name": "Perlis state water operator", "shortName": "Perlis water operator", "level": "utility", "handles": "Water supply in Perlis", "contacts": [], "verified": false },
+  { "id": "satu", "dirId": "TRG-021", "name": "Syarikat Air Terengganu (SATU)", "shortName": "SATU", "level": "utility", "handles": "Water supply in Terengganu", "contacts": [], "verified": false },
+  { "id": "jans", "dirId": "SBH-027", "name": "Jabatan Air Negeri Sabah (JANS)", "shortName": "JANS", "level": "state", "handles": "Water supply in Sabah", "contacts": [], "verified": false },
   { "id": "sarawak-water", "name": "Sarawak water supply authority for your area (e.g. Kuching Water Board, LAKU)", "shortName": "Sarawak water authority", "level": "utility", "handles": "Water supply in Sarawak", "contacts": [], "verified": false },
-  { "id": "labuan-water", "name": "Labuan water supply authority", "shortName": "Labuan water authority", "level": "utility", "handles": "Water supply in Labuan", "contacts": [], "verified": false },
+  { "id": "labuan-water", "dirId": "LBN-018", "name": "Labuan water supply authority", "shortName": "Labuan water authority", "level": "utility", "handles": "Water supply in Labuan", "contacts": [], "verified": false },
   {
-    "id": "iwk", "name": "Indah Water Konsortium (IWK)", "shortName": "IWK", "level": "utility",
+    "id": "iwk", "dirId": "PJY-019", "name": "Indah Water Konsortium (IWK)", "shortName": "IWK", "level": "utility",
     "handles": "Sewage overflow, blocked public sewers, bad smells from manholes or sewage plants",
     "contacts": [
       { "kind": "phone", "value": "03-2083 2828", "label": "Phone 8am-11pm" },
@@ -120,7 +120,7 @@
     "verified": true, "source": "PartyRock directory"
   },
   {
-    "id": "jas", "name": "Jabatan Alam Sekitar (JAS, Department of Environment)", "shortName": "JAS", "level": "federal",
+    "id": "jas", "dirId": "PJY-010", "name": "Jabatan Alam Sekitar (JAS, Department of Environment)", "shortName": "JAS", "level": "federal",
     "handles": "Open burning, factory smoke or odour, industrial river pollution, illegal dumping of scheduled waste",
     "contacts": [
       { "kind": "web", "value": "eaduan.doe.gov.my" },
@@ -130,7 +130,7 @@
     "verified": true, "source": "PartyRock directory"
   },
   {
-    "id": "kpdn", "name": "Kementerian Perdagangan Dalam Negeri dan Kos Sara Hidup (KPDN)", "shortName": "KPDN", "level": "federal",
+    "id": "kpdn", "dirId": "PJY-014", "name": "Kementerian Perdagangan Dalam Negeri dan Kos Sara Hidup (KPDN)", "shortName": "KPDN", "level": "federal",
     "handles": "Overpricing, no price tags, controlled items, misleading sales, undelivered online purchases",
     "contacts": [
       { "kind": "web", "value": "e-aduan.kpdn.gov.my" },
@@ -151,7 +151,7 @@
     "verified": true, "source": "PartyRock directory"
   },
   {
-    "id": "jpn", "name": "Jabatan Pendaftaran Negara (JPN)", "shortName": "JPN", "level": "federal",
+    "id": "jpn", "dirId": "PJY-012", "name": "Jabatan Pendaftaran Negara (JPN)", "shortName": "JPN", "level": "federal",
     "handles": "Lost or damaged MyKad (a police report is needed)",
     "contacts": [
       { "kind": "web", "value": "www.jpn.gov.my" },
@@ -208,7 +208,7 @@
     "contacts": [], "verified": false
   },
   {
-    "id": "bpa", "name": "Biro Pengaduan Awam (BPA, Public Complaints Bureau) via SISPAA", "shortName": "BPA", "level": "federal",
+    "id": "bpa", "dirId": "PJY-015", "name": "Biro Pengaduan Awam (BPA, Public Complaints Bureau) via SISPAA", "shortName": "BPA", "level": "federal",
     "handles": "No action after an earlier complaint, or issues without a clear agency (BPA forwards them to the right agency)",
     "contacts": [
       { "kind": "web", "value": "www.sispaa.gov.my" },
@@ -227,7 +227,7 @@
     "verified": true, "source": "PartyRock directory"
   },
   {
-    "id": "jkm", "name": "Jabatan Kebajikan Masyarakat (JKM)", "shortName": "JKM", "level": "federal",
+    "id": "jkm", "dirId": "PJY-011", "name": "Jabatan Kebajikan Masyarakat (JKM)", "shortName": "JKM", "level": "federal",
     "handles": "Family and welfare matters",
     "contacts": [
       { "kind": "web", "value": "www.jkm.gov.my" },

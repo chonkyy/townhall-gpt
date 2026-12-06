@@ -11,7 +11,23 @@ export type Category =
   | "telco_internet_courier" | "jpj" | "lost_mykad" | "online_scam" | "event_road_closure" | "police_non_emergency"
   | "lost_items" | "abandoned_vehicle" | "flooding" | "taxi_ehailing_bus" | "no_action_escalation" | "family_personal" | "other";
 
-export type AgencyRef = { id?: string; name: string; level: Level; contacts: Contact[]; website?: string };
+export type AgencyRef = { id?: string; name: string; level: Level; contacts: Contact[]; website?: string; delivery?: Delivery };
+
+// How a case reaches the agency (data/agency-directory.csv, "Delivery" columns).
+export type DeliveryChannel =
+  | "Email" | "Portal handoff" | "App handoff" | "App / hotline handoff" | "WhatsApp handoff"
+  | "Phone handoff" | "Emergency handoff" | "Handoff only - do not auto-send";
+export type HubSystem = "SISPAA" | "Talikhidmat" | "i-Adu" | "Adu@KL" | "Own system" | "None";
+export interface Delivery {
+  dirId: string;               // directory row, e.g. "SGR-002"
+  channel: DeliveryChannel;
+  hub: HubSystem;
+  address: string;             // email, URL, phone or app name as listed. Never sent to automatically.
+  notes?: string;
+  needsCheck: boolean;         // "Delivery Check" starts with "Needs manual check"
+  /** Links for the "Send it yourself" step, derived from address. */
+  handoff?: { url?: string; tel?: string; whatsapp?: string };
+}
 
 export interface RoutingResult {
   primary: AgencyRef;
@@ -96,7 +112,7 @@ export type StateCode =
   | "JHR" | "KDH" | "KTN" | "MLK" | "NSN" | "PHG" | "PRK" | "PLS" | "PNG" | "SBH" | "SWK" | "SGR" | "TRG" | "KUL" | "LBN" | "PJY";
 
 export interface Agency {
-  id: string; name: string; shortName: string; level: Level;
+  id: string; dirId?: string; name: string; shortName: string; level: Level;
   handles: string;
   contacts: Contact[];
   verified: boolean; source?: string; verifiedAt?: string;
@@ -112,9 +128,20 @@ export interface StateInfo {
 }
 
 export interface Council {
-  id: string; name: string; shortName?: string; state: StateCode;
+  id: string; dirId?: string; name: string; shortName?: string; state: StateCode;
   aliases: string[];           // towns / areas / roads that clearly belong to this council
   weakAliases?: string[];      // names shared with other councils (e.g. "Section 14"): count for less
   contacts: Contact[];
   website?: string; verified: boolean; source?: string; verifiedAt?: string;
+}
+
+/** One row of data/agency-directory.csv (columns A–R plus the delivery columns). Missing values are omitted. */
+export interface DirectoryEntry {
+  id: string; state: string; nameMs: string; nameEn: string;
+  level: "Local" | "Utility" | "State" | "Federal-branch" | "HQ";
+  categories?: string; phone1?: string; phone2?: string; hotline?: string; whatsapp?: string;
+  email1?: string; email2?: string; website?: string; portal?: string; address?: string; hours?: string;
+  sourceUrl?: string; notes?: string;
+  delivery: Delivery;
+  hubSource?: string; deliveryCheck?: string;
 }

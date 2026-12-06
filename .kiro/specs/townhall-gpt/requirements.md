@@ -80,8 +80,22 @@ Stage 2 turns the Stage 1 PartyRock prototype (`docs/partyrock/partyrock-export.
 2. WHEN the user taps Edit or types a correction THEN the system SHALL update the summary and show the Confirm Card again.
 3. WHEN the user taps Submit THEN the system SHALL create a case with a unique reference number `TH-YYYYMMDD-XXXX` (MYT date, 4 random digits) and save it, with the routed agency, in the case store.
 4. WHEN a case is created THEN the system SHALL show a Submitted Card in the user's language: the reference number, the responsible agency with contacts, what happens next, a link to the tracking page, and a note on escalating to BPA/SISPAA if there's no action within 14 days.
-5. The system SHALL NOT show letter drafts, email drafts or "how to submit" instructions at any point.
+5. The system SHALL NOT show letter drafts, email drafts or "how to submit" instructions at any point, except the "Send it yourself" step for handoff channels (Requirement 5A.3).
 6. Every submitted case SHALL be clearly labelled "Demo: not sent to a real agency" on the Submitted Card and the tracking page.
+
+## Requirement 5A: Delivery channels
+
+**User Story:** As a user, I want to know how my report reaches the agency, and to be told when I have to send it myself, so that nothing is silently lost.
+
+The channel comes from `data/agency-directory.csv` ("Delivery Channel" and "Hub System" columns), imported to `api/src/data/directory.json`. Agencies and councils link to a row through `dirId`.
+
+### Acceptance Criteria
+1. The Agency Card and Confirm Card SHALL show one line "Delivered via: <channel>[ · tracked in <hub>]" in the user's language, for agencies with a directory row. Hubs `None` and `Own system` are not named.
+2. WHEN the channel is `Email` THEN submission SHALL work as in Requirement 5.
+3. WHEN the channel is `Portal handoff`, `App handoff`, `App / hotline handoff`, `WhatsApp handoff` or `Phone handoff` THEN the system SHALL still create the TH- case, and the Submitted Card SHALL show a "Send it yourself" step: the structured complaint text with a copy button, plus a button for the portal URL, a wa.me link with the text pre-filled, or a tel: link. The case SHALL NOT be shown as received by the agency (no simulated `RECEIVED`).
+4. WHEN the channel is `Emergency handoff` THEN the system SHALL show "Call 999" prominently and SHALL NOT offer Submit or create a case.
+5. WHEN the channel is `Handoff only - do not auto-send` (MACC) THEN the system SHALL show only the agency's official channels, SHALL NOT offer Submit, and SHALL NOT store or forward the report content (no case, no email).
+6. Routing SHALL NOT depend on the delivery data. Delivery research notes stay on the server.
 
 ## Requirement 6: Case tracking
 

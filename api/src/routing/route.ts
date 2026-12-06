@@ -1,7 +1,7 @@
 // Deterministic routing (design.md §5): the model collects the details, this code picks the agency.
 // Pure function, no AWS calls. Contacts come only from api/src/data/*.json.
 import type { AgencyRef, CaseLocation, CaseState, Council, RoutingResult, StateInfo } from "../shared/types.js";
-import { councils, getAgency, states } from "../data/index.js";
+import { councils, deliveryFor, getAgency, states } from "../data/index.js";
 
 export type MissingField = "category" | "state" | "city" | "roadType";
 export type RouteOutcome = RoutingResult | { missing: MissingField[] };
@@ -93,10 +93,14 @@ export function resolveLocation(loc: CaseLocation = {}, councilGuess?: string): 
 
 const agencyRef = (id: string): AgencyRef => {
   const a = getAgency(id);
-  return { id: a.id, name: a.name, level: a.level, contacts: a.contacts };
+  const delivery = deliveryFor(a.dirId);
+  return { id: a.id, name: a.name, level: a.level, contacts: a.contacts, ...(delivery ? { delivery } : {}) };
 };
-const councilRef = (c: Council): AgencyRef =>
-  ({ id: c.id, name: c.name, level: "local", contacts: c.contacts, ...(c.website ? { website: c.website } : {}) });
+// delivery is display/submission data only: no routing decision reads it.
+const councilRef = (c: Council): AgencyRef => {
+  const delivery = deliveryFor(c.dirId);
+  return { id: c.id, name: c.name, level: "local", contacts: c.contacts, ...(c.website ? { website: c.website } : {}), ...(delivery ? { delivery } : {}) };
+};
 const isVerified = (ref: AgencyRef): boolean => {
   if (!ref.id) return false;
   const c = councils.find((x) => x.id === ref.id);

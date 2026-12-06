@@ -143,6 +143,22 @@ interface Case {              // DynamoDB item, PK ref
 type Status = 'SUBMITTED'|'ROUTED'|'RECEIVED'|'IN_PROGRESS'|'RESOLVED'|'REJECTED';
 ```
 
+**Agency directory and delivery channels (7 Dec):**
+- Source: `data/agency-directory.csv` (the "Directory" sheet, 432 rows; columns A–R as researched, plus Delivery Channel, Hub System, Hub Source, Delivery Address, Delivery Notes, Delivery Check). Missing values are `NOT FOUND`.
+- `npx tsx scripts/import-directory.ts` regenerates `api/src/data/directory.json` (`DirectoryEntry[]`). A test fails if the JSON is out of sync with the CSV.
+- `agencies.json` / `councils.json` stay the routing data. Each entry may carry `dirId` (e.g. `mbpj → SGR-002`, `air-selangor → SGR-032`). 85 of 101 entries are linked; national agencies link to their HQ or operator row. No routing rule reads it.
+- `route()` copies the linked row's delivery into `AgencyRef.delivery`: `{ dirId, channel, hub, address, needsCheck, handoff?: { url?, tel?, whatsapp? } }`. `needsCheck` = "Delivery Check" starts with "Needs manual check". Delivery Notes are not sent to the browser.
+- Channels → behaviour (`api/src/shared/delivery.ts`, `web/src/cards.ts`):
+
+| Channel | Submit | Case | After submit |
+|---|---|---|---|
+| Email | yes | yes, lazy RECEIVED | as before; case email to the demo inbox (Part 2) |
+| Portal / App / App-hotline / WhatsApp / Phone handoff | yes | yes, ROUTED note "Prepared for the citizen to send…", no lazy RECEIVED | "Send it yourself": copy text + portal / wa.me?text= / tel: buttons |
+| Emergency handoff | no | no (`buildCase` → 400) | "Call 999" button on the Agency Card |
+| Handoff only - do not auto-send (MACC) | no | no (`buildCase` → 400) | official channels only; nothing stored or forwarded |
+
+- Blocked channels set `stage: "not_applicable"`, `ready_to_confirm` refuses, and the model is told not to collect details.
+
 **Reference number:** `TH-YYYYMMDD-XXXX` (MYT date plus 4 random digits). On a collision, retry with a DynamoDB conditional put (`attribute_not_exists(ref)`).
 
 **Lazy status:** when reading a case whose status is `ROUTED` and `now − routedAt ≥ 2 min`, return `RECEIVED` with a synthetic event (`by: 'system'`, note "Acknowledged by agency intake (simulated)"). It is written back on the next agency update. No scheduler is needed.

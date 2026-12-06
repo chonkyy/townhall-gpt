@@ -5,6 +5,7 @@ import { converse } from "./bedrock.js";
 import { redact } from "./redact.js";
 import { dynamicPrompt, staticPrompt } from "./systemPrompt.js";
 import { runTool, toolConfig, type ToolContext } from "./tools.js";
+import { isBlockedChannel } from "../shared/delivery.js";
 
 export class BadRequest extends Error {}
 
@@ -65,7 +66,7 @@ const ASKS_TO_CONFIRM =
 export function needsForcedConfirm(reply: string, cs: CaseState, blocks: UIBlock[]): boolean {
   return (
     cs.stage === "collecting" &&
-    !!cs.routing && !cs.routing.notSubmittable &&
+    !!cs.routing && !cs.routing.notSubmittable && !isBlockedChannel(cs.routing.primary.delivery) &&
     !blocks.some((b) => b.type === "confirm_card" || b.type === "emergency") &&
     ASKS_TO_CONFIRM.test(reply)
   );

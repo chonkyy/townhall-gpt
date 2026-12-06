@@ -90,6 +90,12 @@ Builder: solo, using Claude Code. Spec: `requirements.md`, `design.md`.
 
 ## Day 3: Mon 7 Dec. Complete the 3 scenarios, polish, record. **Freeze at 17:00**
 
+- [x] 10A. Agency directory and delivery channels (7 Dec)
+  - `data/agency-directory.csv` → `scripts/import-directory.ts` → `api/src/data/directory.json` (432 rows, each with `delivery`); `dirId` links from agencies/councils; routing unchanged
+  - Agency/Confirm Card "Delivered via" line (EN/BM/中文/தமிழ்); handoff channels get a "Send it yourself" step after submit; Emergency → Call 999, MACC → official channels only, no case
+  - Tests: 432 rows with a channel, spot checks (SWK-005, SGR-032, PNG-012, PNG-020), JSON in sync with CSV, handoff case notes, blocked channels get no confirm card
+  - _Requirements: 5A.1–5A.6_
+
 - [ ] 11. Local info enquiries (≈2 h)
   - `schedules.json`: sample schedules for TTDI, Bangsar, Kepong (KL / Alam Flora); SS2, Damansara Utama, Kelana Jaya (PJ / KDEB for MBPJ); George Town, Bayan Lepas (MBPP). All `sample: true`
   - `lookup_local_info` tool, InfoCard ("Sample schedule" tag, follow-up "Report missed collection" that keeps the location), demo-data fallback in the prompt

@@ -1,11 +1,25 @@
-import type { Agency, Council, StateInfo } from "../shared/types.js";
+import type { Agency, Council, Delivery, DirectoryEntry, StateInfo } from "../shared/types.js";
 import agenciesJson from "./agencies.json";
 import statesJson from "./states.json";
 import councilsJson from "./councils.json";
+import directoryJson from "./directory.json";
 
 export const agencies = agenciesJson as Agency[];
 export const states = statesJson as StateInfo[];
 export const councils = councilsJson as Council[];
+/** All 432 rows of data/agency-directory.csv (regenerate with: npx tsx scripts/import-directory.ts). */
+export const directory = directoryJson as DirectoryEntry[];
+
+const dirById = new Map(directory.map((e) => [e.id, e]));
+export const getDirEntry = (dirId: string): DirectoryEntry | undefined => dirById.get(dirId);
+/** Delivery details for an agency or council that links to a directory row. The research notes stay
+ *  server-side (some name officers), so the browser gets channel, hub, address and links only. */
+export const deliveryFor = (dirId?: string): Delivery | undefined => {
+  const d = dirId ? dirById.get(dirId)?.delivery : undefined;
+  if (!d) return undefined;
+  const { notes: _notes, ...rest } = d;
+  return rest;
+};
 
 const agencyById = new Map(agencies.map((a) => [a.id, a]));
 

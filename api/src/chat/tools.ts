@@ -3,6 +3,7 @@
 import type { Tool, ToolConfiguration } from "@aws-sdk/client-bedrock-runtime";
 import type { CaseLocation, CaseState, Category, Lang, RoutingResult, UIBlock } from "../shared/types.js";
 import { isMissing, route } from "../routing/route.js";
+import { isBlockedChannel } from "../shared/delivery.js";
 
 export const CATEGORIES = [
   "road_damage", "traffic_light", "streetlight", "council_public_nuisance", "stray_animals",
@@ -139,6 +140,11 @@ function mergeDetails(prev: Record<string, string> | undefined, add: Record<stri
 const routingKey = (r?: RoutingResult) =>
   r ? JSON.stringify([r.primary.id ?? r.primary.name, r.confidence, r.secondary.map((s) => s.id ?? s.name), r.notSubmittable ?? false]) : "";
 
+/** Emergency and handoff-only agencies (MACC): nothing is submitted through TownHall GPT. */
+const BLOCKED_NEXT = (r: RoutingResult) => r.primary.delivery?.channel === "Emergency handoff"
+  ? "Tell the user to call 999 now (the card has the button). This is not filed as a report. Do not collect details or offer submission."
+  : "Explain in one or two sentences that this agency only accepts reports through its own official channels, shown on the card, and that TownHall GPT does not store or forward them. Do not collect details or offer submission.";
+
 /** What the model sees: names and reasons only, never contacts. */
 export function routingForModel(r: RoutingResult) {
   return {
@@ -147,7 +153,7 @@ export function routingForModel(r: RoutingResult) {
     confidence: r.confidence,
     reason: r.reason,
     alsoShownOnCard: r.secondary.map((s) => s.name),
-    ...(r.notSubmittable ? { notSubmittable: true } : {}),
+    ...(r.notSubmittable || isBlockedChannel(r.primary.delivery) ? { notSubmittable: true } : {}),
   };
 }
 
@@ -191,7 +197,8 @@ function updateCase(input: Input, ctx: ToolContext) {
   } else {
     next.routing = outcome;
   }
-  if (next.stage !== "submitted") next.stage = next.routing?.notSubmittable ? "not_applicable" : "collecting";
+  const blocked = isBlockedChannel(next.routing?.primary.delivery);
+  if (next.stage !== "submitted") next.stage = next.routing?.notSubmittable || blocked ? "not_applicable" : "collecting";
 
   if (next.routing && routingKey(next.routing) !== routingKey(prev.routing)) ctx.blocks.push({ type: "agency_card", routing: next.routing });
   ctx.caseState = next;
@@ -203,6 +210,7 @@ function updateCase(input: Input, ctx: ToolContext) {
     missing: [],
     next: outcome.notSubmittable
       ? "Explain that SISPAA does not accept this and the card shows Legal Aid and JKM. Do not collect details or offer submission."
+      : blocked ? BLOCKED_NEXT(outcome)
       : "Mention the agency by this name (the card shows its contacts), then continue the checklist.",
   };
 }
@@ -222,6 +230,7 @@ function readyToConfirm(input: Input, ctx: ToolContext) {
     cs.routing = r;
     ctx.blocks.push({ type: "agency_card", routing: r });
   }
+  if (isBlockedChannel(cs.routing!.primary.delivery)) return { ok: false, notSubmittable: true, next: BLOCKED_NEXT(cs.routing!) };
   if (cs.routing!.notSubmittable) return { ok: false, notSubmittable: true, next: "This matter cannot be submitted. Point the user to the Legal Aid and JKM contacts on the card." };
 
   ctx.caseState = { ...cs, details, summary: cs.summary ?? summary, stage: "confirming" };

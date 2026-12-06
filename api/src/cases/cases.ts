@@ -2,6 +2,7 @@
 // Routing is recomputed here from the case details, so contacts always come from api/src/data.
 import type { Case, CaseState, Lang } from "../shared/types.js";
 import { isMissing, route } from "../routing/route.js";
+import { isBlockedChannel, isHandoffChannel } from "../shared/delivery.js";
 import { makeRef, normalizeRef, REF_RE } from "./ref.js";
 import { getStore, type CaseStore } from "./store.js";
 import { withLazyStatus } from "./status.js";
@@ -44,6 +45,8 @@ export function buildCase(body: unknown, now: Date, ref: string): Case {
   const routing = route({ ...cs, details: cs.details ?? {}, photos: cs.photos ?? [] });
   if (isMissing(routing)) throw new CaseError(400, "not_routable", `Missing details: ${routing.missing.join(", ")}`);
   if (routing.notSubmittable) throw new CaseError(400, "not_submittable", "This matter can't be submitted as a report");
+  // Emergencies (call 999) and handoff-only agencies (MACC): never stored or forwarded.
+  if (isBlockedChannel(routing.primary.delivery)) throw new CaseError(400, "not_submittable", "This agency only takes reports through its own channels");
 
   const at = now.toISOString();
   return {
@@ -63,7 +66,9 @@ export function buildCase(body: unknown, now: Date, ref: string): Case {
     status: "ROUTED",
     events: [
       { status: "SUBMITTED", at, by: "system" },
-      { status: "ROUTED", at, by: "system", note: `Sent to ${routing.primary.name} (simulated)` },
+      { status: "ROUTED", at, by: "system", note: isHandoffChannel(routing.primary.delivery)
+        ? `Prepared for the citizen to send to ${routing.primary.name} (${routing.primary.delivery!.channel})`
+        : `Sent to ${routing.primary.name} (simulated)` },
     ],
   };
 }

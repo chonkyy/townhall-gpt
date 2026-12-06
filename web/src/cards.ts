@@ -2,14 +2,23 @@
 // Each renderer returns an HTML string: threads are saved and restored as innerHTML, so every
 // interactive element works through data-* attributes and the legacy app's delegated click handler.
 // All dynamic text goes through esc(). No emojis.
-import type { AgencyRef, Case, CaseState, Contact, Lang, Level, RoutingResult, Status, UIBlock } from "@shared/types";
+import type { AgencyRef, Case, CaseState, Contact, Delivery, DeliveryChannel, Lang, Level, RoutingResult, Status, UIBlock } from "@shared/types";
 
 export const esc = (s: unknown) =>
   String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
 
+const fill = (tpl: string, vars: Record<string, string>) => tpl.replace(/\{(\w+)\}/g, (_, k) => vars[k] ?? "");
+
 // ---------- Card strings (EN / BM / 中文 / தமிழ்) ----------
 const T = {
   en: {
+    deliveredVia: "Delivered via", trackedIn: "tracked in {hub}",
+    chEmail: "Email to agency", chPortal: "Agency's online portal (you send it)", chApp: "Agency's app (you send it)",
+    chAppHotline: "Agency's app or hotline (you send it)", chWhatsApp: "WhatsApp (you send it)", chPhone: "Phone call (you make it)",
+    chEmergency: "Emergency line 999", chHandoffOnly: "Agency's own official channels only",
+    handoffNote: "This agency doesn't take complaints by email. After you submit, we'll prepare the text for you to send.",
+    handoffOnlyNote: "Report this directly to {agency} through its official channels. TownHall GPT does not store or forward these reports.",
+    openPortal: "Open the official site",
     federal: "Federal agency", state: "State agency", local: "Local council", utility: "Utility", emergency: "Emergency",
     verified: "Verified", suggested: "Suggested", why: "Why", more: "More contacts", less: "Fewer contacts", also: "Also relevant",
     noContacts: "We could not verify this agency's contacts yet. The agency below can forward your complaint.",
@@ -23,6 +32,13 @@ const T = {
     typeYes: "Tap Submit, or type \"yes\".", replaced: "Replaced by a newer summary below.", editHint: "Tell me what to change in the box below.", allDetails: "All details", demo: "Demo",
   },
   ms: {
+    deliveredVia: "Dihantar melalui", trackedIn: "dijejak dalam {hub}",
+    chEmail: "E-mel kepada agensi", chPortal: "Portal dalam talian agensi (anda hantar sendiri)", chApp: "Aplikasi agensi (anda hantar sendiri)",
+    chAppHotline: "Aplikasi atau talian agensi (anda hantar sendiri)", chWhatsApp: "WhatsApp (anda hantar sendiri)", chPhone: "Panggilan telefon (anda buat sendiri)",
+    chEmergency: "Talian kecemasan 999", chHandoffOnly: "Saluran rasmi agensi sahaja",
+    handoffNote: "Agensi ini tidak menerima aduan melalui e-mel. Selepas anda menghantar, kami akan sediakan teks untuk anda hantar sendiri.",
+    handoffOnlyNote: "Laporkan terus kepada {agency} melalui saluran rasminya. TownHall GPT tidak menyimpan atau memanjangkan laporan seperti ini.",
+    openPortal: "Buka laman rasmi",
     federal: "Agensi persekutuan", state: "Agensi negeri", local: "Pihak berkuasa tempatan", utility: "Utiliti", emergency: "Kecemasan",
     verified: "Disahkan", suggested: "Cadangan", why: "Sebab", more: "Lagi hubungan", less: "Kurangkan", also: "Turut berkaitan",
     noContacts: "Hubungan agensi ini belum dapat disahkan. Agensi di bawah boleh memanjangkan aduan anda.",
@@ -36,6 +52,13 @@ const T = {
     typeYes: "Tekan Hantar, atau taip \"ya\".", replaced: "Diganti oleh ringkasan baharu di bawah.", editHint: "Beritahu saya apa yang perlu diubah di kotak bawah.", allDetails: "Semua butiran", demo: "Demo",
   },
   zh: {
+    deliveredVia: "提交方式", trackedIn: "通过 {hub} 追踪",
+    chEmail: "电邮至机构", chPortal: "机构网上平台（由您提交）", chApp: "机构应用程序（由您提交）",
+    chAppHotline: "机构应用程序或热线（由您提交）", chWhatsApp: "WhatsApp（由您发送）", chPhone: "电话（由您拨打）",
+    chEmergency: "紧急热线 999", chHandoffOnly: "仅限机构官方渠道",
+    handoffNote: "该机构不接受电邮投诉。提交后，我们会为您准备好文字，由您自行发送。",
+    handoffOnlyNote: "请直接通过 {agency} 的官方渠道举报。TownHall GPT 不会保存或转发此类举报。",
+    openPortal: "打开官方网站",
     federal: "联邦机构", state: "州政府机构", local: "地方政府", utility: "公用事业", emergency: "紧急",
     verified: "已核实", suggested: "建议", why: "原因", more: "更多联系方式", less: "收起", also: "相关机构",
     noContacts: "我们尚未核实该机构的联系方式。下方机构可以转交您的投诉。",
@@ -49,6 +72,13 @@ const T = {
     typeYes: "点击提交，或输入“是”。", replaced: "已被下方较新的摘要取代。", editHint: "请在下方输入框告诉我需要修改的内容。", allDetails: "全部详情", demo: "演示",
   },
   ta: {
+    deliveredVia: "அனுப்பும் வழி", trackedIn: "{hub} இல் கண்காணிக்கப்படும்",
+    chEmail: "நிறுவனத்துக்கு மின்னஞ்சல்", chPortal: "நிறுவனத்தின் இணைய தளம் (நீங்களே அனுப்புவீர்கள்)", chApp: "நிறுவனத்தின் செயலி (நீங்களே அனுப்புவீர்கள்)",
+    chAppHotline: "நிறுவனத்தின் செயலி அல்லது ஹாட்லைன் (நீங்களே அனுப்புவீர்கள்)", chWhatsApp: "WhatsApp (நீங்களே அனுப்புவீர்கள்)", chPhone: "தொலைபேசி அழைப்பு (நீங்களே அழைப்பீர்கள்)",
+    chEmergency: "அவசர எண் 999", chHandoffOnly: "நிறுவனத்தின் அதிகாரப்பூர்வ வழிகள் மட்டும்",
+    handoffNote: "இந்த நிறுவனம் மின்னஞ்சல் மூலம் புகார்களை ஏற்பதில்லை. சமர்ப்பித்த பிறகு, நீங்கள் அனுப்புவதற்கான உரையைத் தயாரித்துத் தருவோம்.",
+    handoffOnlyNote: "இதை {agency} நிறுவனத்தின் அதிகாரப்பூர்வ வழிகள் மூலம் நேரடியாகப் புகாரளிக்கவும். TownHall GPT இத்தகைய புகார்களைச் சேமிப்பதோ அனுப்புவதோ இல்லை.",
+    openPortal: "அதிகாரப்பூர்வ தளத்தைத் திற",
     federal: "கூட்டரசு நிறுவனம்", state: "மாநில நிறுவனம்", local: "ஊராட்சி மன்றம்", utility: "பயன்பாட்டு சேவை", emergency: "அவசரம்",
     verified: "சரிபார்க்கப்பட்டது", suggested: "பரிந்துரை", why: "காரணம்", more: "மேலும் தொடர்புகள்", less: "குறைவாகக் காட்டு", also: "தொடர்புடையவை",
     noContacts: "இந்த நிறுவனத்தின் தொடர்புகள் இன்னும் சரிபார்க்கப்படவில்லை. கீழே உள்ள நிறுவனம் உங்கள் புகாரை அனுப்பி வைக்கும்.",
@@ -106,6 +136,35 @@ function contactList(a: AgencyRef, s: Strings, visible = 3): string {
 
 const levelPill = (l: Level, s: Strings) => `<span class="pill level-${esc(l)}">${esc(s[l] ?? l)}</span>`;
 
+// ---------- Delivery channels (data/agency-directory.csv) ----------
+const CHANNEL_KEY: Record<DeliveryChannel, keyof Strings> = {
+  "Email": "chEmail", "Portal handoff": "chPortal", "App handoff": "chApp", "App / hotline handoff": "chAppHotline",
+  "WhatsApp handoff": "chWhatsApp", "Phone handoff": "chPhone", "Emergency handoff": "chEmergency",
+  "Handoff only - do not auto-send": "chHandoffOnly",
+};
+/** Channels where the citizen sends the report themselves (a TH- case is still created). */
+export const isHandoff = (d?: Delivery) =>
+  !!d && ["Portal handoff", "App handoff", "App / hotline handoff", "WhatsApp handoff", "Phone handoff"].includes(d.channel);
+/** Channels where nothing is submitted at all. */
+export const isBlockedChannel = (d?: Delivery) => !!d && (d.channel === "Emergency handoff" || d.channel === "Handoff only - do not auto-send");
+const channelText = (d: Delivery, s: Strings) => s[CHANNEL_KEY[d.channel]] ?? d.channel;
+/** "Delivered via: Email to agency · tracked in SISPAA". Empty when the agency has no directory row. */
+function deliveredVia(a: AgencyRef, s: Strings): string {
+  const d = a.delivery;
+  if (!d) return "";
+  const hub = d.hub !== "None" && d.hub !== "Own system" ? ` · ${fill(s.trackedIn, { hub: d.hub })}` : "";
+  return `<p class="delivered-via small"><span class="dim">${esc(s.deliveredVia)}:</span> ${esc(channelText(d, s))}${esc(hub)}</p>`;
+}
+/** Emergency and handoff-only channels: a call/official-channel block instead of Submit. */
+function blockedChannel(a: AgencyRef, s: Strings): string {
+  const d = a.delivery!;
+  if (d.channel === "Emergency handoff")
+    return `<a class="emergency-call" href="tel:999"><span class="em-num">999</span><span>${esc(s.emergencyTitle)}</span></a>`;
+  const url = d.handoff?.url;
+  return `<p class="handoff-only">${esc(fill(s.handoffOnlyNote, { agency: a.name }))}</p>
+    ${url ? `<a class="btn primary" href="${esc(url)}" target="_blank" rel="noopener noreferrer">${esc(s.openPortal)}</a>` : ""}`;
+}
+
 // ---------- Cards ----------
 export function emergencyBanner(b: Extract<UIBlock, { type: "emergency" }>, lang?: string): string {
   const s = strings(lang);
@@ -134,7 +193,9 @@ export function agencyCard(r: RoutingResult, lang?: string): string {
     <div class="row agency-head"><h3>${esc(p.name)}</h3></div>
     <div class="badges">${levelPill(p.level, s)}${r.notSubmittable ? "" : badge}</div>
     ${reason ? `<p class="agency-reason"><span class="dim">${esc(s.why)}:</span> ${esc(reason)}</p>` : ""}
-    ${primaryContacts || (r.notSubmittable ? "" : `<p class="dim small">${esc(s.noContacts)}</p>`)}
+    ${r.notSubmittable ? "" : deliveredVia(p, s)}
+    ${!r.notSubmittable && isBlockedChannel(p.delivery) ? blockedChannel(p, s) : ""}
+    ${primaryContacts || (r.notSubmittable || isBlockedChannel(p.delivery) ? "" : `<p class="dim small">${esc(s.noContacts)}</p>`)}
     ${secondary ? `<div class="agency-also"><div class="dim small">${esc(s.also)}</div>${secondary}</div>` : ""}
   </div>`;
 }
@@ -157,7 +218,8 @@ export function confirmCard(b: Extract<UIBlock, { type: "confirm_card" }>, cs: C
   return `<div class="card confirm-card" data-pending="1">
     <h3>${esc(s.confirmTitle)}</h3>
     <div class="confirm-summary">${summaryHtml(b.summary)}</div>
-    ${agency ? `<dl class="kv"><dt>${esc(s.agency)}</dt><dd><strong>${esc(agency.name)}</strong></dd></dl>` : ""}
+    ${agency ? `<dl class="kv"><dt>${esc(s.agency)}</dt><dd><strong>${esc(agency.name)}</strong></dd></dl>${deliveredVia(agency, s)}` : ""}
+    ${agency && isHandoff(agency.delivery) ? `<p class="dim small">${esc(s.handoffNote)}</p>` : ""}
     ${details.length ? `<details class="all-details"><summary>${esc(s.allDetails)}</summary><dl class="kv">${details.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join("")}</dl></details>` : ""}
     ${photos.length ? `<div class="thumbs" aria-label="${esc(s.photos)}">${photos.map((u) => `<img src="${esc(u)}" alt="">`).join("")}</div>` : ""}
     <details class="contact-fields"><summary>${esc(s.contactTitle)}</summary>
@@ -199,12 +261,18 @@ const TRACK_EN = {
   handledBy: "Handled by", location: "Location", submittedOn: "Submitted", updates: "Updates", latest: "Latest", details: "Details",
   back: "Back to My reports", autoRefresh: "Updates automatically every 10 seconds.",
   noteRouted: "Sent to {agency} (simulated)", noteReceived: "Acknowledged by agency intake (simulated)",
+  sendYourself: "Send it yourself", handoffBody: "{agency} doesn't take complaints by email. Copy the report below and send it with the buttons underneath. Keep the reference number for your records.",
+  copyText: "Copy report text", textCopied: "Report text copied", openWhatsApp: "Open WhatsApp with this text", callNum: "Call {tel}", category: "Category",
+  noteHandoff: "Prepared for you to send to {agency}",
   SUBMITTED: "Submitted", ROUTED: "Sent to agency", RECEIVED: "Received", IN_PROGRESS: "In progress", RESOLVED: "Resolved", REJECTED: "Rejected",
 };
 type TrackStrings = typeof TRACK_EN;
 const TT: Record<Lang, TrackStrings> = {
   en: TRACK_EN,
   ms: {
+    sendYourself: "Hantar sendiri", handoffBody: "{agency} tidak menerima aduan melalui e-mel. Salin laporan di bawah dan hantar melalui butang di bawahnya. Simpan nombor rujukan untuk rekod anda.",
+    copyText: "Salin teks laporan", textCopied: "Teks laporan disalin", openWhatsApp: "Buka WhatsApp dengan teks ini", callNum: "Hubungi {tel}", category: "Kategori",
+    noteHandoff: "Disediakan untuk anda hantar kepada {agency}",
     pipeCheck: "Menyemak laporan anda", pipeRoute: "Mencari pihak yang bertanggungjawab", pipeRef: "Menjana nombor rujukan", pipeSend: "Menghantar kepada",
     submittedTitle: "Laporan dihantar", refLabel: "Nombor rujukan", copy: "Salin", copied: "Nombor rujukan disalin",
     track: "Jejak laporan ini", next: "Apa seterusnya",
@@ -221,6 +289,9 @@ const TT: Record<Lang, TrackStrings> = {
     SUBMITTED: "Dihantar", ROUTED: "Dihantar ke agensi", RECEIVED: "Diterima", IN_PROGRESS: "Dalam tindakan", RESOLVED: "Selesai", REJECTED: "Ditolak",
   },
   zh: {
+    sendYourself: "由您自行提交", handoffBody: "{agency} 不接受电邮投诉。请复制下方报告，再通过下面的按钮提交，并保留参考编号以备查询。",
+    copyText: "复制报告内容", textCopied: "报告内容已复制", openWhatsApp: "用此内容打开 WhatsApp", callNum: "拨打 {tel}", category: "类别",
+    noteHandoff: "已准备好，由您提交至 {agency}",
     pipeCheck: "正在核对您的报告", pipeRoute: "正在查找负责机构", pipeRef: "正在生成参考编号", pipeSend: "正在提交至",
     submittedTitle: "报告已提交", refLabel: "参考编号", copy: "复制", copied: "参考编号已复制",
     track: "追踪此报告", next: "接下来",
@@ -237,6 +308,9 @@ const TT: Record<Lang, TrackStrings> = {
     SUBMITTED: "已提交", ROUTED: "已转交机构", RECEIVED: "已受理", IN_PROGRESS: "处理中", RESOLVED: "已解决", REJECTED: "已拒绝",
   },
   ta: {
+    sendYourself: "நீங்களே அனுப்புங்கள்", handoffBody: "{agency} மின்னஞ்சல் மூலம் புகார்களை ஏற்பதில்லை. கீழே உள்ள புகாரை நகலெடுத்து, அதன் கீழுள்ள பொத்தான்கள் மூலம் அனுப்புங்கள். குறிப்பு எண்ணை உங்கள் பதிவுக்கு வைத்திருங்கள்.",
+    copyText: "புகார் உரையை நகலெடு", textCopied: "புகார் உரை நகலெடுக்கப்பட்டது", openWhatsApp: "இந்த உரையுடன் WhatsApp திற", callNum: "{tel} அழைக்கவும்", category: "வகை",
+    noteHandoff: "{agency} நிறுவனத்துக்கு நீங்கள் அனுப்புவதற்குத் தயாரிக்கப்பட்டது",
     pipeCheck: "உங்கள் புகாரைச் சரிபார்க்கிறது", pipeRoute: "பொறுப்பான நிறுவனத்தைக் கண்டறிகிறது", pipeRef: "குறிப்பு எண்ணை உருவாக்குகிறது", pipeSend: "அனுப்புகிறது:",
     submittedTitle: "புகார் சமர்ப்பிக்கப்பட்டது", refLabel: "குறிப்பு எண்", copy: "நகலெடு", copied: "குறிப்பு எண் நகலெடுக்கப்பட்டது",
     track: "இந்தப் புகாரைக் கண்காணி", next: "அடுத்து என்ன",
@@ -263,7 +337,6 @@ const when = (iso: string, lang?: string) => {
 const FLOW: Status[] = ["SUBMITTED", "ROUTED", "RECEIVED", "IN_PROGRESS", "RESOLVED"];
 const statusPill = (st: Status, t: TrackStrings) =>
   `<span class="pill status-${esc(st.toLowerCase())}${st === "RESOLVED" ? " done" : ""}">${esc(t[st] ?? st)}</span>`;
-const fill = (tpl: string, vars: Record<string, string>) => tpl.replace(/\{(\w+)\}/g, (_, k) => vars[k] ?? "");
 
 /** The .pipeline shown while the case is created. app.js marks steps done one by one (data-step). */
 export function submitPipeline(agencyName: string, lang?: string): string {
@@ -281,12 +354,51 @@ export function submittedCard(c: Case, lang?: string): string {
     <div class="ref-box"><div><div class="dim small">${esc(t.refLabel)}</div><div class="ref-num">${esc(c.ref)}</div></div>
       <button type="button" class="chip copy-ref" data-copy="${esc(c.ref)}" data-copied="${esc(t.copied)}">${esc(t.copy)}</button></div>
     <dl class="kv"><dt>${esc(s.agency)}</dt><dd><strong>${esc(p.name)}</strong> ${levelPill(p.level, s)}</dd></dl>
-    ${contactList(p, s)}
+    ${deliveredVia(p, s)}
+    ${isHandoff(p.delivery) ? handoffStep(c, lang) : `${contactList(p, s)}
     <p><strong>${esc(t.next)}</strong></p>
-    <p>${esc(fill(t.nextBody, { agency: p.name }))}</p>
+    <p>${esc(fill(t.nextBody, { agency: p.name }))}</p>`}
     <p class="dim small">${esc(t.escalate)}</p>
     <div class="confirm-actions"><button type="button" class="btn primary" data-track="${esc(c.ref)}">${esc(t.track)}</button></div>
     <p class="dim small demo-label">${esc(t.demoNotSent)}</p>
+  </div>`;
+}
+
+const human = (k: string) => k.replace(/_/g, " ").replace(/^./, (c) => c.toUpperCase());
+export const placeText = (l: Case["location"]) =>
+  [l.street, l.area, l.city, l.state].filter(Boolean).filter((v, i, a) => a.indexOf(v) === i).join(", ");
+
+/** The structured complaint the citizen pastes into the agency's portal, app or WhatsApp. */
+export function handoffText(c: Case, lang?: string): string {
+  const t = tstrings(lang);
+  const place = placeText(c.location ?? {});
+  return [
+    `${c.summary}`,
+    "",
+    `${t.refLabel}: ${c.ref}`,
+    `${t.category}: ${human(c.category)}${c.subtype ? ` (${c.subtype})` : ""}`,
+    place ? `${t.location}: ${place}${c.location?.landmark ? ` (${c.location.landmark})` : ""}` : "",
+    ...Object.entries(c.details ?? {}).map(([k, v]) => `${k}: ${v}`),
+    `${t.submittedOn}: ${when(c.createdAt, lang)}`,
+  ].filter((l, i) => l || i === 1).join("\n").slice(0, 1800);
+}
+
+/** "Send it yourself": copy the text, then open the portal, WhatsApp or the phone line. */
+function handoffStep(c: Case, lang?: string): string {
+  const s = strings(lang), t = tstrings(lang);
+  const p = c.routing.primary, d = p.delivery!, h = d.handoff ?? {};
+  const text = handoffText(c, lang);
+  const actions = [
+    h.whatsapp ? `<a class="btn primary" href="https://wa.me/${esc(h.whatsapp)}?text=${esc(encodeURIComponent(text))}" target="_blank" rel="noopener noreferrer">${esc(t.openWhatsApp)}</a>` : "",
+    h.url ? `<a class="btn primary" href="${esc(h.url)}" target="_blank" rel="noopener noreferrer">${esc(s.openPortal)}</a>` : "",
+    h.tel ? `<a class="btn" href="tel:${esc(h.tel)}">${esc(fill(t.callNum, { tel: h.tel }))}</a>` : "",
+  ].join("");
+  return `<div class="handoff-step">
+    <p><strong>${esc(t.sendYourself)}</strong></p>
+    <p>${esc(fill(t.handoffBody, { agency: p.name }))}</p>
+    ${d.channel !== "Email" && !h.url && !h.whatsapp && !h.tel ? `<p class="dim small">${esc(d.address)}</p>` : ""}
+    <textarea class="handoff-text" readonly rows="6" aria-label="${esc(t.copyText)}">${esc(text)}</textarea>
+    <div class="confirm-actions"><button type="button" class="btn" data-copy="${esc(text)}" data-copied="${esc(t.textCopied)}">${esc(t.copyText)}</button>${actions}</div>
   </div>`;
 }
 
@@ -321,8 +433,8 @@ export function trackPage(recent: RecentRef[], lang?: string, message = ""): str
 export const notFoundText = (ref: string, lang?: string) => fill(tstrings(lang).notFound, { ref });
 
 // System notes are fixed text: show them in the page language. Agency notes are shown as written.
-const eventNote = (e: Case["events"][number], agency: string, t: TrackStrings) =>
-  e.by === "system" && e.status === "ROUTED" ? fill(t.noteRouted, { agency })
+const eventNote = (e: Case["events"][number], agency: string, t: TrackStrings, handoff = false) =>
+  e.by === "system" && e.status === "ROUTED" ? fill(handoff ? t.noteHandoff : t.noteRouted, { agency })
   : e.by === "system" && e.status === "RECEIVED" ? t.noteReceived
   : e.note ?? "";
 
@@ -334,7 +446,7 @@ export function trackDetail(c: Case, lang?: string, error = ""): string {
   const p = c.routing.primary;
   const steps = FLOW.map((st, i) => `<div class="step${i <= n ? " on" : ""}${i === n ? " now" : ""}"><i></i>${esc(t[st])}</div>`).join("");
   const events = [...c.events].reverse().map((e, i) => `<li><strong>${esc(t[e.status] ?? e.status)}</strong>${i === 0 ? ` <span class="pill">${esc(t.latest)}</span>` : ""}
-      ${eventNote(e, p.name, t) ? `<div>${esc(eventNote(e, p.name, t))}</div>` : ""}<small>${esc(when(e.at, lang))}</small></li>`).join("");
+      ${eventNote(e, p.name, t, isHandoff(p.delivery)) ? `<div>${esc(eventNote(e, p.name, t, isHandoff(p.delivery)))}</div>` : ""}<small>${esc(when(e.at, lang))}</small></li>`).join("");
   const loc = c.location ?? {};
   const place = [loc.street, loc.area, loc.city, loc.state].filter(Boolean).join(", ");
   const details = Object.entries(c.details ?? {});
@@ -377,7 +489,7 @@ export function guessLang(text: string): Lang {
   return (text.match(MALAY) ?? []).length >= 2 ? "ms" : "en";
 }
 
-export const THCards = { renderBlocks, isYes, readContact, orderContacts, strings, guessLang, submitPipeline, submittedCard, trackPage, trackDetail, notFoundText, tstrings };
+export const THCards = { handoffText, renderBlocks, isYes, readContact, orderContacts, strings, guessLang, submitPipeline, submittedCard, trackPage, trackDetail, notFoundText, tstrings };
 
 declare global {
   interface Window { THCards: typeof THCards }
