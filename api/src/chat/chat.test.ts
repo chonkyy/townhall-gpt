@@ -111,3 +111,34 @@ describe("chat tool loop", () => {
     expect(redactMessages([{ role: "user", text: "900101-14-5678" }, { role: "user", text: "hi" }]).redacted).toBe(false);
   });
 });
+
+describe("forced ready_to_confirm", () => {
+  beforeEach(() => mocked.mockReset());
+  const routed = () => ({
+    messages: [{ role: "user" as const, text: "no photos, that's all" }],
+    caseState: { ...emptyCaseState(), category: "road_damage" as const, roadType: "municipal" as const, location: { state: "Selangor", city: "Petaling Jaya", area: "SS2" } },
+    preferredLanguage: "auto" as const,
+  });
+
+  it("forces the tool when the reply asks to tap Submit but no card was made", async () => {
+    mocked
+      .mockResolvedValueOnce(toolTurn(["update_case", { lang: "en", summary: "Pothole" }]))
+      .mockResolvedValueOnce(textTurn("Here's a summary:\n- Pothole\nPlease check the card and tap Submit."))
+      .mockResolvedValueOnce(toolTurn(["ready_to_confirm", { summary: "- Pothole on Jalan SS2/24", details: { Size: "3 inches" } }]));
+    const res = await chat(routed());
+    expect(mocked).toHaveBeenCalledTimes(3);
+    expect(mocked.mock.calls[2][0].toolConfig?.toolChoice).toEqual({ tool: { name: "ready_to_confirm" } });
+    expect(res.caseState.stage).toBe("confirming");
+    expect(res.blocks.map((b) => b.type)).toContain("confirm_card");
+    expect(res.reply).toBe("Please check the card below and tap Submit, or tell me what to change.");
+  });
+
+  it("does not force it for an ordinary follow-up question", async () => {
+    mocked
+      .mockResolvedValueOnce(toolTurn(["update_case", { lang: "en" }]))
+      .mockResolvedValueOnce(textTurn("How long has it been there?"));
+    const res = await chat(routed());
+    expect(mocked).toHaveBeenCalledTimes(2);
+    expect(res.caseState.stage).toBe("collecting");
+  });
+});

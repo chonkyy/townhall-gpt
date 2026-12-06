@@ -1,6 +1,6 @@
 import type { ContentBlock, Message } from "@aws-sdk/client-bedrock-runtime";
 import type { DocumentType } from "@smithy/types";
-import { LIMITS, emptyCaseState, type ChatRequest, type ChatResponse, type PreferredLanguage, type UIBlock } from "../shared/types.js";
+import { LIMITS, emptyCaseState, type ChatRequest, type CaseState, type ChatResponse, type PreferredLanguage, type UIBlock } from "../shared/types.js";
 import { converse } from "./bedrock.js";
 import { redact } from "./redact.js";
 import { dynamicPrompt, staticPrompt } from "./systemPrompt.js";
@@ -48,6 +48,28 @@ const FALLBACK_REPLY: Record<string, string> = {
   zh: "请查看下方的卡片。",
   ta: "கீழே உள்ள அட்டையைப் பார்க்கவும்.",
 };
+
+const CONFIRM_REPLY: Record<string, string> = {
+  en: "Please check the card below and tap Submit, or tell me what to change.",
+  ms: "Sila semak kad di bawah dan tekan Hantar, atau beritahu saya apa yang perlu diubah.",
+  zh: "请查看下方的卡片并点击提交，或告诉我需要修改的内容。",
+  ta: "கீழே உள்ள அட்டையைச் சரிபார்த்து சமர்ப்பி என்பதைத் தட்டவும், அல்லது எதை மாற்ற வேண்டும் என்று சொல்லுங்கள்.",
+};
+
+// Replies that ask the user to review or submit. Haiku sometimes writes the summary itself instead of
+// calling ready_to_confirm (seen when the user ends with "that's all" before the checklist is done).
+const ASKS_TO_CONFIRM =
+  /(tap|click|press)\W{0,3}submit|check (the|this) (card|details|summary)|confirm the details|summary of your report|tekan\W{0,3}hantar|semak (kad|butiran|ringkasan)|提交|சமர்ப்பி/i;
+
+/** True when the reply promises a confirmation card that the turn did not produce. */
+export function needsForcedConfirm(reply: string, cs: CaseState, blocks: UIBlock[]): boolean {
+  return (
+    cs.stage === "collecting" &&
+    !!cs.routing && !cs.routing.notSubmittable &&
+    !blocks.some((b) => b.type === "confirm_card" || b.type === "emergency") &&
+    ASKS_TO_CONFIRM.test(reply)
+  );
+}
 
 /** Keeps only the last block of each type (the model may update the case several times in one turn). */
 export function dedupeBlocks(blocks: UIBlock[]): UIBlock[] {
@@ -104,6 +126,32 @@ export async function chat(req: ChatRequest): Promise<ChatResponse & { model: st
       results.push({ toolResult: { toolUseId, content: [{ json: result as DocumentType }], status: isError ? "error" : "success" } });
     }
     messages.push({ role: "user", content: results });
+  }
+
+  // The model wrote a summary but skipped ready_to_confirm: force that one tool call, so the card
+  // (and stage "confirming") come from code. The fixed reply avoids a second summary next to the card.
+  if (needsForcedConfirm(reply, ctx.caseState, ctx.blocks)) {
+    try {
+      const { out, modelId } = await converse({
+        systemStatic: staticPrompt(req.preferredLanguage),
+        systemDynamic: dynamicPrompt(ctx.caseState, req.preferredLanguage, redacted),
+        messages,
+        toolConfig: { ...toolConfig, toolChoice: { tool: { name: "ready_to_confirm" } } },
+        inferenceConfig: { temperature: 0.3, maxTokens: 700 },
+      });
+      model = modelId;
+      const use = out.output?.message?.content?.find((c) => c.toolUse?.name === "ready_to_confirm")?.toolUse;
+      if (use) {
+        const { isError } = runTool("ready_to_confirm", use.input, ctx);
+        toolCalls.push(isError ? "ready_to_confirm!(forced)" : "ready_to_confirm(forced)");
+        if (ctx.blocks.some((b) => b.type === "confirm_card")) {
+          const lang = req.preferredLanguage !== "auto" ? req.preferredLanguage : ctx.caseState.lang ?? "en";
+          reply = CONFIRM_REPLY[lang] ?? CONFIRM_REPLY.en;
+        }
+      }
+    } catch (err) {
+      console.warn("forced ready_to_confirm failed:", (err as Error).message);
+    }
   }
 
   const blocks = dedupeBlocks(ctx.blocks);
