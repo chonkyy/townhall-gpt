@@ -14,6 +14,7 @@
     <defs>
       <symbol id="i-panel" viewBox="0 0 24 24"><rect x="3.5" y="4.5" width="17" height="15" rx="3" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M9.5 4.5v15" stroke="currentColor" stroke-width="1.8"/></symbol>
       <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M16 16l4.5 4.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
+      <symbol id="i-x" viewBox="0 0 24 24"><path d="M7 7l10 10M17 7L7 17" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></symbol>
       <symbol id="i-close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
       <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
       <symbol id="i-list" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
@@ -30,23 +31,23 @@
       <div class="brand">
         <img src="/assets/logo-128.png" alt="" class="brand-logo">
         <span class="lbl brand-name">TownhallGPT</span>
-        <button class="side-toggle" id="sideToggle" type="button" aria-label="Collapse sidebar" title="Collapse sidebar"><svg class="ico"><use href="#i-panel"/></svg></button>
+        <button class="side-toggle" id="sideToggle" type="button" data-i18n-label="collapseSidebar" aria-label="Collapse sidebar" title="Collapse sidebar"><svg class="ico"><use href="#i-panel"/></svg></button>
       </div>
 
       <nav class="nav">
-        <button class="nav-item active" data-view="home" id="navNew"><svg class="ico"><use href="#i-plus"/></svg><span class="lbl">New</span></button>
-        <button class="nav-item" id="navSearch" type="button"><svg class="ico"><use href="#i-search"/></svg><span class="lbl">Search</span></button>
-        <button class="nav-item" data-view="reports"><svg class="ico"><use href="#i-list"/></svg><span class="lbl">My reports</span></button>
-        <button class="nav-item" data-view="agency"><svg class="ico"><use href="#i-building"/></svg><span class="lbl">Who handles this?</span></button>
+        <button class="nav-item active" data-view="home" id="navNew"><svg class="ico"><use href="#i-plus"/></svg><span class="lbl" data-i18n="new">New</span></button>
+        <button class="nav-item" id="navSearch" type="button"><svg class="ico"><use href="#i-search"/></svg><span class="lbl" data-i18n="search">Search</span></button>
+        <button class="nav-item" data-view="reports"><svg class="ico"><use href="#i-list"/></svg><span class="lbl" data-i18n="reports">My reports</span></button>
+        <button class="nav-item" data-view="agency"><svg class="ico"><use href="#i-building"/></svg><span class="lbl" data-i18n="agency">Who handles this?</span></button>
       </nav>
 
-      <div class="side-label">Recents</div>
+      <div class="side-label" data-i18n="recents">Recents</div>
       <div class="recent" id="recentList"></div>
 
       <label class="lang-box lbl">
-        <span class="dim">Language</span>
-        <select id="langSelect" aria-label="Preferred language">
-          <option value="auto">Auto-detect</option>
+        <span class="dim" data-i18n="language">Language</span>
+        <select id="langSelect" data-i18n-label="language" aria-label="Language">
+          <option value="auto" data-i18n="auto">Auto-detect</option>
           <option value="en">English</option>
           <option value="ms">Bahasa Melayu</option>
           <option value="zh">中文</option>
@@ -56,7 +57,7 @@
     </aside>
 
     <main class="main" id="main" data-mode="home">
-      <button class="menu-btn" id="menuBtn" aria-label="Open sidebar" title="Open sidebar"><svg class="ico"><use href="#i-panel"/></svg></button>
+      <button class="menu-btn" id="menuBtn" data-i18n-label="openSidebar" aria-label="Open sidebar" title="Open sidebar"><svg class="ico"><use href="#i-panel"/></svg></button>
 
       <!-- HOME / NEW REPORT -->
       <section class="view" id="view-home">
@@ -64,38 +65,39 @@
 
         <div class="composer-wrap">
           <div class="hero-badge" id="heroLogo"><img src="/assets/logo-512.png" alt="TownhallGPT logo" class="hero-logo"></div>
-          <h1 class="hero" id="hero">Tell me your problem!</h1>
-          <p class="hero-sub dim" id="heroSub">Describe it in your own words, in English, Bahasa Melayu, 中文 or தமிழ். I'll find who's in charge, file the report and keep you updated.</p>
-
-          <div class="voice-bar" id="voiceBar" hidden>
-            <img src="/assets/mic-96.png" alt="" class="voice-mic">
-            <span id="voiceState">Listening…</span>
-            <button type="button" class="voice-end" id="voiceEnd">End</button>
-          </div>
+          <h1 class="hero" id="hero" data-i18n="hero">Tell me your problem!</h1>
+          <p class="hero-sub dim" id="heroSub" data-i18n="heroSub">Describe it in your own words, in English, Bahasa Melayu, 中文 or தமிழ். I'll find who's in charge, file the report and keep you updated.</p>
 
           <form class="composer" id="composer" autocomplete="off">
             <div class="attached" id="attached"></div>
             <div class="composer-row">
               <div class="plus-wrap">
-                <button type="button" class="icon-btn" id="plusBtn" aria-label="Add" aria-haspopup="menu" aria-expanded="false"><svg class="ico"><use href="#i-plus"/></svg></button>
+                <button type="button" class="icon-btn" id="plusBtn" data-i18n-label="add" aria-label="Add" aria-haspopup="menu" aria-expanded="false"><svg class="ico"><use href="#i-plus"/></svg></button>
                 <div class="menu" id="plusMenu" role="menu" hidden>
-                  <label class="menu-item" role="menuitem" tabindex="0"><svg class="ico"><use href="#i-clip"/></svg> Upload files
+                  <label class="menu-item" role="menuitem" tabindex="0" data-i18n-node="upload"><svg class="ico"><use href="#i-clip"/></svg> Upload files
                     <input type="file" id="files" multiple accept="image/*,application/pdf,video/*" hidden>
                   </label>
                 </div>
               </div>
 
-              <textarea id="input" rows="1" placeholder="Describe the problem or ask a question" aria-label="Describe the problem or ask a question"></textarea>
+              <textarea id="input" rows="1" data-i18n-ph="placeholder" placeholder="Describe the problem or ask a question" aria-label="Describe the problem or ask a question"></textarea>
+
+              <!-- Voice mode: the mic pops into the middle of the prompt bar -->
+              <div class="voice-center" id="voiceCenter" hidden aria-live="polite">
+                <span class="voice-orb" id="voiceOrb" data-state="listening"><img src="/assets/mic-96.png" alt=""></span>
+                <span class="voice-state" id="voiceState" data-i18n="listening">Listening…</span>
+              </div>
 
               <div class="right-tools">
-                <button type="button" class="icon-btn" id="dictateBtn" title="Dictate" aria-label="Dictate"><img src="/assets/mic-96.png" alt="" class="mic-img"></button>
-                <button type="button" class="icon-btn voice" id="voiceBtn" title="Voice conversation" aria-label="Voice conversation"><svg class="ico"><use href="#i-wave"/></svg></button>
-                <button class="send" id="sendBtn" type="submit" aria-label="Send" hidden><svg class="ico"><use href="#i-send"/></svg></button>
+                <button type="button" class="icon-btn" id="dictateBtn" data-i18n-label="dictate" title="Dictate" aria-label="Dictate"><img src="/assets/mic-96.png" alt="" class="mic-img"></button>
+                <button type="button" class="icon-btn voice" id="voiceBtn" data-i18n-label="voice" title="Voice conversation" aria-label="Voice conversation"><svg class="ico"><use id="voiceIcon" href="#i-wave"/></svg></button>
+                <button class="send" id="sendBtn" type="submit" data-i18n-label="send" aria-label="Send" hidden><svg class="ico"><use href="#i-send"/></svg></button>
               </div>
             </div>
           </form>
-          <p class="demo-note dim">Demo, not an official government service. Never share your IC, bank or password details.</p>
-
+          <!-- Results for "search ..." typed in the prompt bar -->
+          <div class="prompt-search" id="promptSearch" role="listbox" hidden></div>
+          <p class="demo-note dim" data-i18n="demoNote">Demo, not an official government service. Never share your IC, bank or password details.</p>
           <div class="chips" id="chips"></div>
         </div>
       </section>
@@ -103,8 +105,8 @@
       <!-- MY REPORTS -->
       <section class="view" id="view-reports" hidden>
         <div class="page">
-          <h2>My reports</h2>
-          <p class="dim">Track the progress of everything you've reported. You don't need to follow up.</p>
+          <h2 data-i18n="reportsTitle">My reports</h2>
+          <p class="dim" data-i18n="reportsSub">Track the progress of everything you've reported. You don't need to follow up.</p>
           <div class="report-list" id="reportList"></div>
         </div>
       </section>
@@ -126,18 +128,18 @@
     <div class="search-backdrop" id="searchBackdrop"></div>
     <div class="search-modal" id="searchModal" role="dialog" aria-modal="true" aria-label="Search">
       <div class="search-top">
-        <input id="searchInput" type="text" placeholder="Search" autocomplete="off" aria-label="Search">
-        <button type="button" class="search-close" id="searchClose" aria-label="Close search"><svg class="ico"><use href="#i-close"/></svg></button>
+        <input id="searchInput" type="text" data-i18n-ph="searchTitle" placeholder="Search" autocomplete="off" aria-label="Search">
+        <button type="button" class="search-close" id="searchClose" data-i18n-label="closeSearch" aria-label="Close search"><svg class="ico"><use href="#i-close"/></svg></button>
       </div>
       <div class="search-tabs" id="searchTabs" role="tablist">
-        <button type="button" class="stab active" data-tab="all">All</button>
-        <button type="button" class="stab" data-tab="chats">Chats</button>
+        <button type="button" class="stab active" data-tab="all" data-i18n="all">All</button>
+        <button type="button" class="stab" data-tab="chats" data-i18n="chats">Chats</button>
       </div>
       <div class="search-results" id="searchResults"></div>
       <div class="search-foot">
-        <span>Close <kbd>Esc</kbd></span>
-        <span>Move <kbd>&uarr;</kbd><kbd>&darr;</kbd></span>
-        <span>Open <kbd>Enter</kbd></span>
+        <span><span data-i18n="close">Close</span> <kbd>Esc</kbd></span>
+        <span><span data-i18n="move">Move</span> <kbd>&uarr;</kbd><kbd>&darr;</kbd></span>
+        <span><span data-i18n="open">Open</span> <kbd>Enter</kbd></span>
       </div>
     </div>
   </div>
