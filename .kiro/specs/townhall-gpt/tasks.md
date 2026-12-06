@@ -62,7 +62,7 @@ Builder: solo, using Claude Code. Spec: `requirements.md`, `design.md`.
   - `npm test` green
   - _Requirements: 4.1–4.5, 4.8, 4.9_
 
-- [ ] 8. Tools and tool loop (≈2–3 h)
+- [x] 8. Tools and tool loop (≈2–3 h)
   - `tools.ts`: `flag_emergency`, `update_case`, `ready_to_confirm` (design.md §6.3); loop of at most 4 iterations; malformed-call handling
   - Update `systemPrompt.ts` per design.md §6.4 (remove the directory, require tool use, no contacts in the text)
   - `redact.ts`: IC and card masking plus a redaction notice
@@ -70,6 +70,7 @@ Builder: solo, using Claude Code. Spec: `requirements.md`, `design.md`.
   - _Requirements: 2.1–2.3, 3.1–3.5, 4.1, 4.4, 4.5, 10.1, 10.2, 13.2, 13.3_
 
 - [ ] 9. Cards UI (≈2 h). Render `blocks` inside the chat with the existing `.card`/`.kv`/`.chips`/`.pill` classes and `data-*` handlers (chats are restored from innerHTML)
+  - AgencyCard shows the first 3 contacts plus a "More contacts" toggle (the directory merge stores every contact, ordered hotline → WhatsApp → portal → phone → email)
   - EmergencyBanner (tel: links), AgencyCard (level badge, reason, contact chips, Verified/Suggested), ConfirmCard (Submit/Edit, optional contact fields, typed-"yes" → Submit)
   - Not-applicable state for family matters (Legal Aid + JKM card, no Submit)
   - _Requirements: 2.3, 3.5, 4.7, 5.1, 5.2, 10.3_

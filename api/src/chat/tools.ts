@@ -1,0 +1,249 @@
+// Converse tools (design.md §6.3). The model fills the case through these tools; route() picks the agency.
+// Executors are pure: they take the current CaseState and return the next one plus UI blocks. No AWS calls.
+import type { Tool, ToolConfiguration } from "@aws-sdk/client-bedrock-runtime";
+import type { CaseLocation, CaseState, Category, Lang, RoutingResult, UIBlock } from "../shared/types.js";
+import { isMissing, route } from "../routing/route.js";
+
+export const CATEGORIES = [
+  "road_damage", "traffic_light", "streetlight", "council_public_nuisance", "stray_animals",
+  "rubbish_dumping", "power_outage", "water_supply", "sewage", "public_transport", "pollution", "consumer",
+  "telco_internet_courier", "jpj", "lost_mykad", "online_scam", "event_road_closure", "police_non_emergency",
+  "lost_items", "abandoned_vehicle", "flooding", "taxi_ehailing_bus", "no_action_escalation", "family_personal", "other",
+] as const satisfies readonly Category[];
+
+const LANGS = ["en", "ms", "zh", "ta"] as const satisfies readonly Lang[];
+const REQUEST_TYPES = ["complaint", "application"] as const;
+const ROAD_TYPES = ["federal", "state", "municipal", "toll", "unknown"] as const;
+const FLOOD_SOURCES = ["river", "town_drain", "unknown"] as const;
+const EMERGENCY_KINDS = ["medical", "fire", "gas", "flood", "trapped", "electrical", "scam"] as const;
+const LOCATION_FIELDS = ["state", "city", "area", "street", "landmark"] as const satisfies readonly (keyof CaseLocation)[];
+
+const MAX_TEXT = 300;
+const MAX_DETAILS = 30;
+
+const str = (description: string) => ({ type: "string", description });
+const enumOf = (values: readonly string[], description: string) => ({ type: "string", enum: [...values], description });
+
+const TOOLS: Tool[] = [
+  {
+    toolSpec: {
+      name: "flag_emergency",
+      description:
+        "Call FIRST when someone is injured, unconscious, not breathing, bleeding badly, or there is a fire, gas leak, flood danger, someone trapped or live electrical danger (kind=medical/fire/gas/flood/trapped/electrical: the app shows a red 999 banner). Also call it with kind=scam when money was just transferred to a scammer (the app shows NSRC 997 and the complaint can continue).",
+      inputSchema: {
+        json: {
+          type: "object",
+          properties: {
+            kind: enumOf(EMERGENCY_KINDS, "Type of emergency"),
+            tips: { type: "array", items: { type: "string" }, maxItems: 3, description: "1-2 short safety tips in the user's language" },
+          },
+          required: ["kind", "tips"],
+        },
+      },
+    },
+  },
+  {
+    toolSpec: {
+      name: "update_case",
+      description:
+        "Record what you have learned about the user's case. Call it as soon as the user describes any issue, before replying, and again whenever new details arrive. This includes family or personal matters (custody, divorce, child maintenance/nafkah, inheritance): call it with category family_personal, because that is the only way the user sees the Legal Aid and JKM contacts. Pass only new or changed fields. The system decides the responsible agency and shows the user an agency card with its contacts. The result gives you the agency name to mention (routing.agency) and any details still missing for routing (missing).",
+      inputSchema: {
+        json: {
+          type: "object",
+          properties: {
+            lang: enumOf(LANGS, "Language of the user's latest message"),
+            requestType: enumOf(REQUEST_TYPES, "complaint, or application for a permit (e.g. event road closure)"),
+            category: enumOf(CATEGORIES, "The checklist category that matches the issue by meaning. family_personal for family or personal legal/welfare matters. other when no checklist fits."),
+            subtype: str("Short label for the specific problem, e.g. 'pothole', 'blocked drain', 'no water'"),
+            summary: str("One-line summary of the issue in the user's language"),
+            location: {
+              type: "object",
+              description: "Where the issue is. Fill what the user said; Malaysian state names as the user gave them are fine.",
+              properties: {
+                state: str("State or federal territory, e.g. Selangor, Kuala Lumpur, Penang"),
+                city: str("City or town, e.g. Petaling Jaya, George Town"),
+                area: str("Neighbourhood, taman or section, e.g. SS2, Taman Tun Dr Ismail, Bayan Lepas"),
+                street: str("Road or street name"),
+                landmark: str("Nearest landmark"),
+              },
+            },
+            roadType: enumOf(ROAD_TYPES, "For road_damage: federal or state main road (JKR), municipal town/residential road (council), toll highway, or unknown if the user doesn't know"),
+            floodSource: enumOf(FLOOD_SOURCES, "For flooding: overflowing river, blocked town drains, or unknown"),
+            councilGuess: str("Your best guess of the responsible body's name when the place or agency may not be in the system (e.g. 'Majlis Perbandaran Sibu'); for category other, the agency you think is most likely responsible"),
+            details: {
+              type: "object",
+              additionalProperties: { type: "string" },
+              description: "Checklist answers as short label -> answer pairs in the user's language, e.g. {\"Size\": \"about 1 m wide\", \"Since\": \"last Monday\"}",
+            },
+          },
+        },
+      },
+    },
+  },
+  {
+    toolSpec: {
+      name: "ready_to_confirm",
+      description:
+        "Call when the checklist for the issue is complete. The app shows the user a confirmation card with a Submit button. If the result lists missing items, ask the user for them first.",
+      inputSchema: {
+        json: {
+          type: "object",
+          properties: {
+            summary: str("Short bullet-point summary of the case in the user's language"),
+            details: { type: "object", additionalProperties: { type: "string" }, description: "Final checklist answers, label -> answer, in the user's language" },
+          },
+          required: ["summary"],
+        },
+      },
+    },
+  },
+];
+
+export const toolConfig: ToolConfiguration = { tools: TOOLS };
+
+// ---------- executors ----------
+
+export class ToolInputError extends Error {}
+
+export interface ToolContext { caseState: CaseState; blocks: UIBlock[] }
+
+type Input = Record<string, unknown>;
+
+const oneOf = <T extends string>(values: readonly T[], v: unknown, field: string): T | undefined => {
+  if (v === undefined || v === null || v === "") return undefined;
+  if (typeof v !== "string" || !values.includes(v as T)) throw new ToolInputError(`${field} must be one of: ${values.join(", ")}`);
+  return v as T;
+};
+const text = (v: unknown, field: string): string | undefined => {
+  if (v === undefined || v === null) return undefined;
+  if (typeof v !== "string") throw new ToolInputError(`${field} must be a string`);
+  const t = v.trim().slice(0, MAX_TEXT);
+  return t || undefined;
+};
+function stringMap(v: unknown, field: string): Record<string, string> {
+  if (v === undefined || v === null) return {};
+  if (typeof v !== "object" || Array.isArray(v)) throw new ToolInputError(`${field} must be an object of label -> answer strings`);
+  const out: Record<string, string> = {};
+  for (const [k, val] of Object.entries(v as Input)) {
+    const key = k.trim().slice(0, 60);
+    if (!key || val === undefined || val === null) continue;
+    out[key] = String(val).trim().slice(0, MAX_TEXT);
+  }
+  return out;
+}
+function mergeDetails(prev: Record<string, string> | undefined, add: Record<string, string>): Record<string, string> {
+  const merged = { ...(prev ?? {}), ...add };
+  return Object.fromEntries(Object.entries(merged).slice(0, MAX_DETAILS));
+}
+
+const routingKey = (r?: RoutingResult) =>
+  r ? JSON.stringify([r.primary.id ?? r.primary.name, r.confidence, r.secondary.map((s) => s.id ?? s.name), r.notSubmittable ?? false]) : "";
+
+/** What the model sees: names and reasons only, never contacts. */
+export function routingForModel(r: RoutingResult) {
+  return {
+    agency: r.primary.name,
+    level: r.primary.level,
+    confidence: r.confidence,
+    reason: r.reason,
+    alsoShownOnCard: r.secondary.map((s) => s.name),
+    ...(r.notSubmittable ? { notSubmittable: true } : {}),
+  };
+}
+
+function flagEmergency(input: Input, ctx: ToolContext) {
+  const kind = oneOf(EMERGENCY_KINDS, input.kind, "kind");
+  if (!kind) throw new ToolInputError("kind is required");
+  const tips = Array.isArray(input.tips) ? input.tips.filter((t): t is string => typeof t === "string" && !!t.trim()).slice(0, 3) : [];
+  const number = kind === "scam" ? "997" : "999";
+  ctx.blocks.push({ type: "emergency", kind, number, tips });
+  if (kind !== "scam") ctx.caseState = { ...ctx.caseState, stage: "emergency" };
+  return kind === "scam"
+    ? { ok: true, shown: "NSRC 997 banner", next: "Tell the user to call 997 now, then continue collecting the scam details." }
+    : { ok: true, shown: "999 emergency banner", next: "Reply only with the emergency message. Do not continue the complaint." };
+}
+
+function updateCase(input: Input, ctx: ToolContext) {
+  const prev = ctx.caseState;
+  const next: CaseState = { ...prev, details: prev.details ?? {}, photos: prev.photos ?? [] };
+
+  const lang = oneOf(LANGS, input.lang, "lang"); if (lang) next.lang = lang;
+  const requestType = oneOf(REQUEST_TYPES, input.requestType, "requestType"); if (requestType) next.requestType = requestType;
+  const category = oneOf(CATEGORIES, input.category, "category"); if (category) next.category = category;
+  const roadType = oneOf(ROAD_TYPES, input.roadType, "roadType"); if (roadType) next.roadType = roadType;
+  const floodSource = oneOf(FLOOD_SOURCES, input.floodSource, "floodSource"); if (floodSource) next.floodSource = floodSource;
+  for (const f of ["subtype", "summary", "councilGuess"] as const) { const v = text(input[f], f); if (v) next[f] = v; }
+
+  if (input.location !== undefined && input.location !== null) {
+    if (typeof input.location !== "object" || Array.isArray(input.location)) throw new ToolInputError("location must be an object");
+    const loc: CaseLocation = { ...(prev.location ?? {}) };
+    const given = input.location as Input;
+    for (const f of LOCATION_FIELDS) { const v = text(given[f], `location.${f}`); if (v) loc[f] = v; }
+    // A new state invalidates the cached state code.
+    if (given.state !== undefined) delete loc.stateCode;
+    next.location = loc;
+  }
+  next.details = mergeDetails(next.details, stringMap(input.details, "details"));
+
+  const outcome = route(next);
+  if (isMissing(outcome)) {
+    next.routing = undefined;
+  } else {
+    next.routing = outcome;
+  }
+  if (next.stage !== "submitted") next.stage = next.routing?.notSubmittable ? "not_applicable" : "collecting";
+
+  if (next.routing && routingKey(next.routing) !== routingKey(prev.routing)) ctx.blocks.push({ type: "agency_card", routing: next.routing });
+  ctx.caseState = next;
+
+  if (isMissing(outcome)) return { ok: true, routing: null, missing: outcome.missing, next: "Ask the user for the missing details, one question at a time." };
+  return {
+    ok: true,
+    routing: routingForModel(outcome),
+    missing: [],
+    next: outcome.notSubmittable
+      ? "Explain that SISPAA does not accept this and the card shows Legal Aid and JKM. Do not collect details or offer submission."
+      : "Mention the agency by this name (the card shows its contacts), then continue the checklist.",
+  };
+}
+
+function readyToConfirm(input: Input, ctx: ToolContext) {
+  const summary = text(input.summary, "summary");
+  if (!summary) throw new ToolInputError("summary is required");
+  const cs = { ...ctx.caseState };
+  const details = mergeDetails(cs.details, stringMap(input.details, "details"));
+
+  if (!cs.routing) {
+    const r = route(cs);
+    if (isMissing(r)) {
+      ctx.caseState = { ...cs, details };
+      return { ok: false, missing: r.missing, next: "Ask the user for the missing details first, then call update_case and ready_to_confirm again." };
+    }
+    cs.routing = r;
+    ctx.blocks.push({ type: "agency_card", routing: r });
+  }
+  if (cs.routing!.notSubmittable) return { ok: false, notSubmittable: true, next: "This matter cannot be submitted. Point the user to the Legal Aid and JKM contacts on the card." };
+
+  ctx.caseState = { ...cs, details, summary: cs.summary ?? summary, stage: "confirming" };
+  ctx.blocks.push({ type: "confirm_card", summary, details });
+  return { ok: true, shown: "confirmation card with a Submit button", next: "Ask the user in one short sentence to check the card and tap Submit, or tell you what to change." };
+}
+
+const EXECUTORS: Record<string, (input: Input, ctx: ToolContext) => unknown> = {
+  flag_emergency: flagEmergency,
+  update_case: updateCase,
+  ready_to_confirm: readyToConfirm,
+};
+
+/** Runs one tool call. Errors go back to the model as the tool result so it can retry (design.md §6.2 step 5). */
+export function runTool(name: string, input: unknown, ctx: ToolContext): { result: Record<string, unknown>; isError: boolean } {
+  const exec = EXECUTORS[name];
+  if (!exec) return { result: { error: `Unknown tool ${name}. Available: ${Object.keys(EXECUTORS).join(", ")}` }, isError: true };
+  if (!input || typeof input !== "object" || Array.isArray(input)) return { result: { error: "Tool input must be a JSON object" }, isError: true };
+  try {
+    return { result: exec(input as Input, ctx) as Record<string, unknown>, isError: false };
+  } catch (err) {
+    if (err instanceof ToolInputError) return { result: { error: err.message }, isError: true };
+    throw err;
+  }
+}

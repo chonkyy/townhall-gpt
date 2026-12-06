@@ -26,8 +26,8 @@ export async function handler(event: APIGatewayProxyEventV2): Promise<APIGateway
       } catch {
         return error(400, "bad_json", "Body must be JSON");
       }
-      const { model, ...res } = await chat(validate(body));
-      console.log(JSON.stringify({ route: "chat", model }));
+      const { model, toolCalls, ...res } = await chat(validate(body));
+      console.log(JSON.stringify({ route: "chat", model, toolCalls, stage: res.caseState.stage, agency: res.caseState.routing?.primary.id }));
       return json(200, res);
     }
 
