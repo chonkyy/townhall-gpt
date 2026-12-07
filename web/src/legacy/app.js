@@ -593,6 +593,7 @@
     toggleMenu(false);
     addPhotos(list);
   });
+  $("docsBtn").addEventListener("click", () => { toggleMenu(false); toast(tr("docSoon")); });
 
   // ----- Search from the prompt bar -----
   // Typing "search <words>" (or "search (words)", "cari", "搜索", "தேடு") shows matches under the bar.
