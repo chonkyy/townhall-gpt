@@ -114,7 +114,7 @@ Builder: solo, using Claude Code. Spec: `requirements.md`, `design.md`.
   - `POST /api/uploads` (presigned PUT, type and size limits), composer photo button (camera/gallery, max 3), thumbnails in the ConfirmCard, presigned GET on Track and in the Inbox
   - _Requirements: 9.1–9.3_
 
-- [ ] 14. Routing eval and Scenario C check (≈1.5 h)
+- [x] 14. Routing eval and Scenario C check (≈1.5 h). **Result 7 Dec: 29/30 = 96.7 % (Haiku 4.5), 30/30 after a Tamil alias fix; see docs/eval-results.md**
   - `scripts/eval-routing.ts`: 30 one-shot user messages (EN/BM/ZH/TA, many states) → `/api/chat` → compare `caseState.routing.primary.id` with the expected value; print accuracy. Target ≥ 90 %. Fix prompt or rules, then rerun (about USD 0.2 per run)
   - Check Scenario C (Bayan Lepas water → PBAPP) and the emergency cameo on the live URL
   - Save the accuracy number for the deck

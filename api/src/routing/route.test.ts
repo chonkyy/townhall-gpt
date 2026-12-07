@@ -26,6 +26,7 @@ const TABLE: Row[] = [
   // council matters
   ["blocked drain in Kelana Jaya → MBPJ", cs("council_public_nuisance", { area: "Kelana Jaya" }), "mbpj", "verified"],
   ["stray dogs in Bangsar → DBKL", cs("stray_animals", { area: "Bangsar", city: "Kuala Lumpur" }), "dbkl", "verified"],
+  ["stray dogs in Butterworth, written in Tamil → MBSP", cs("stray_animals", { city: "பட்டர்வொர்த்", state: "Penang" }), "mbsp", "suggested"],
   ["abandoned car in Johor Bahru → MBJB", cs("abandoned_vehicle", { city: "Johor Bahru", state: "Johor" }), "mbjb", "suggested"],
   ["unknown town → suggested council + BPA", cs("council_public_nuisance", { city: "Kampung Contoh", state: "Perak" }), undefined, "suggested", ["bpa"]],
   // rubbish

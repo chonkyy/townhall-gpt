@@ -49,7 +49,7 @@
     ],
     "website": "www.mbpp.gov.my", "verified": true, "source": "https://www.mbpp.gov.my/ms/hubungi-kami/hotline", "verifiedAt": "2026-12-06"
   },
-  { "id": "mbsp", "dirId": "PNG-002", "name": "Majlis Bandaraya Seberang Perai (MBSP)", "shortName": "MBSP", "state": "PNG", "aliases": ["seberang perai", "butterworth", "bukit mertajam", "prai", "perai", "nibong tebal", "kepala batas", "bagan", "seberang jaya", "simpang ampat", "juru", "permatang pauh", "bandar perda", "province wellesley"], "contacts": [], "verified": false },
+  { "id": "mbsp", "dirId": "PNG-002", "name": "Majlis Bandaraya Seberang Perai (MBSP)", "shortName": "MBSP", "state": "PNG", "aliases": ["seberang perai", "威省", "butterworth", "北海", "பட்டர்வொர்த்", "bukit mertajam", "prai", "perai", "nibong tebal", "kepala batas", "bagan", "seberang jaya", "simpang ampat", "juru", "permatang pauh", "bandar perda", "province wellesley"], "contacts": [], "verified": false },
 
   { "id": "mbjb", "dirId": "JHR-001", "name": "Majlis Bandaraya Johor Bahru (MBJB)", "shortName": "MBJB", "state": "JHR", "aliases": ["johor bahru", "johor baru", "jb", "新山", "larkin", "taman pelangi", "taman sentosa", "stulang", "tampoi", "bandar baru uda"], "contacts": [], "verified": false },
   { "id": "mbip", "dirId": "JHR-002", "name": "Majlis Bandaraya Iskandar Puteri (MBIP)", "shortName": "MBIP", "state": "JHR", "aliases": ["iskandar puteri", "nusajaya", "skudai", "gelang patah", "bukit indah", "taman universiti", "medini", "horizon hills"], "contacts": [], "verified": false },
