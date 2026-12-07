@@ -87,6 +87,7 @@
     currentConv = c;
     files = [];
     $("thread").innerHTML = c.html;
+    cards.relocalizeCards($("thread"), cardLang());
     renderAttached();
     $("input").value = "";
     syncComposer();
@@ -425,6 +426,8 @@
     syncVoiceUI();
     if (sOpen) renderSearch();
     updatePromptSearch();
+    // Cards already in the chat follow the new language
+    if (currentConv && cards.relocalizeCards($("thread"), cardLang())) saveConv();
   }
   $("langSelect").addEventListener("change", (e) => {
     lang = e.target.value;

@@ -313,16 +313,36 @@ export function infoCard(info: LocalInfo, lang?: string): string {
   </div>`;
 }
 
+// Cards without user input keep their block as data-block, so they can be redrawn in another language
+// (relocalizeCards) when the sidebar language changes or a chat is reopened. Confirm cards hold typed
+// contact fields and their pending/retired state, so they stay as rendered.
+type StaticBlock = Exclude<UIBlock, { type: "confirm_card" }>;
+function renderStatic(b: StaticBlock, lang?: string): string {
+  const html = b.type === "emergency" ? emergencyBanner(b, lang) : b.type === "agency_card" ? agencyCard(b.routing, lang) : infoCard(b.info, lang);
+  return html.replace(/^<div /, `<div data-block="${esc(JSON.stringify(b))}" `);
+}
+
 /** Cards shown above the reply (emergency) and below it (agency, confirm, info). */
 export function renderBlocks(blocks: UIBlock[], cs: CaseState, lang?: string): { before: string; after: string } {
   let before = "", after = "";
   for (const b of blocks ?? []) {
-    if (b.type === "emergency") before += emergencyBanner(b, lang);
-    else if (b.type === "agency_card") after += agencyCard(b.routing, lang);
+    if (b.type === "emergency") before += renderStatic(b, lang);
     else if (b.type === "confirm_card") after += confirmCard(b, cs, lang);
-    else if (b.type === "info_card") after += infoCard(b.info, lang);
+    else after += renderStatic(b, lang);
   }
   return { before, after };
+}
+
+/** Redraws every data-block card under root in lang. Returns true if anything changed. */
+export function relocalizeCards(root: ParentNode, lang?: string): boolean {
+  let changed = false;
+  root.querySelectorAll<HTMLElement>("[data-block]").forEach((el) => {
+    try {
+      const html = renderStatic(JSON.parse(el.dataset.block!) as StaticBlock, lang);
+      if (html !== el.outerHTML) { el.outerHTML = html; changed = true; }
+    } catch { /* leave a card we can't parse as it is */ }
+  });
+  return changed;
 }
 
 // ---------- Submission and tracking (Task 10) ----------
@@ -568,7 +588,7 @@ export function guessLang(text: string): Lang {
   return (text.match(MALAY) ?? []).length >= 2 ? "ms" : "en";
 }
 
-export const THCards = { handoffText, renderBlocks, isYes, readContact, orderContacts, strings, guessLang, submitPipeline, submittedCard, trackPage, trackDetail, notFoundText, tstrings };
+export const THCards = { handoffText, renderBlocks, relocalizeCards, isYes, readContact, orderContacts, strings, guessLang, submitPipeline, submittedCard, trackPage, trackDetail, notFoundText, tstrings };
 
 declare global {
   interface Window { THCards: typeof THCards }
