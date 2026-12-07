@@ -579,9 +579,16 @@
   }
 
   // + menu
+  // Opens with the dock reveal (CSS). Closing plays a short collapse first, then hides.
+  let menuCloseTimer;
   function toggleMenu(open) {
-    $("plusMenu").hidden = !open;
+    const m = $("plusMenu");
+    clearTimeout(menuCloseTimer);
     $("plusBtn").setAttribute("aria-expanded", String(open));
+    if (open) { m.classList.remove("closing"); m.hidden = false; return; }
+    if (m.hidden || m.classList.contains("closing")) return;
+    m.classList.add("closing");
+    menuCloseTimer = setTimeout(() => { m.hidden = true; m.classList.remove("closing"); }, 280);
   }
   $("plusBtn").addEventListener("click", (e) => { e.stopPropagation(); toggleMenu($("plusMenu").hidden); });
   document.addEventListener("click", (e) => {

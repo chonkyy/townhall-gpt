@@ -74,8 +74,11 @@
             <div class="composer-row">
               <div class="plus-wrap">
                 <button type="button" class="icon-btn" id="plusBtn" data-i18n-label="add" aria-label="Add" aria-haspopup="menu" aria-expanded="false"><svg class="ico"><use href="#i-plus"/></svg></button>
-                <div class="menu" id="plusMenu" role="menu" hidden>
-                  <label class="menu-item" role="menuitem" tabindex="0" data-i18n-node="upload"><svg class="ico"><use href="#i-clip"/></svg> Add files
+                <div class="menu dock" id="plusMenu" role="menu" hidden>
+                  <label class="menu-item dock-row" role="menuitem" tabindex="0" style="--i:0">
+                    <span class="dock-lead"><svg class="ico"><use href="#i-clip"/></svg></span>
+                    <span class="dock-text"><span class="dock-line"><span class="dock-title" data-i18n="upload">Add files</span><span class="dock-arrow" aria-hidden="true">↗</span></span><span class="dock-sub" data-i18n="uploadSub">Photos now, documents soon</span></span>
+                    <span class="dock-tag" aria-hidden="true">JPG · PNG</span>
                     <input type="file" id="files" multiple accept="image/jpeg,image/png,image/webp,.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.csv,.rtf,.odt" hidden>
                   </label>
                 </div>
