@@ -615,6 +615,3 @@ a.chip.contact:hover .ck { color: var(--accent-soft); }
   .composer, .rr-card, .rr-card:hover { background: var(--panel); }
   .composer::after, .rr-card::after { display: none; }
 }
-
-/* "Add documents": placeholder item, shows a coming-soon toast */
-.menu-item.soon { opacity: .6; }

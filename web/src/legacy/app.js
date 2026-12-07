@@ -561,6 +561,8 @@
   function addPhotos(list) {
     const s = cards.strings(cardLang());
     let room = MAX_PHOTOS - ((currentConv && currentConv.caseState.photos) || []).length - photos.length;
+    if (list.some((f) => !f.type.startsWith("image/"))) toast(tr("docSoon"));
+    list = list.filter((f) => f.type.startsWith("image/"));
     for (const f of list) {
       if (!PHOTO_TYPES.includes(f.type) || f.size > MAX_PHOTO_BYTES) { toast(s.photoBadType); continue; }
       if (room <= 0) { toast(s.photoMax); break; }
@@ -593,7 +595,6 @@
     toggleMenu(false);
     addPhotos(list);
   });
-  $("docsBtn").addEventListener("click", () => { toggleMenu(false); toast(tr("docSoon")); });
 
   // ----- Search from the prompt bar -----
   // Typing "search <words>" (or "search (words)", "cari", "搜索", "தேடு") shows matches under the bar.
