@@ -5,6 +5,7 @@ import "./styles.css";
 if (location.pathname.startsWith("/respond/")) {
   import("./respond");
 } else {
+  import("./orb/AiOrb"); // registers <ai-orb> (the home-screen orb)
   import("./setup")
     // @ts-ignore plain JS module, imported for its side effects
     .then(() => import("./legacy/i18n.js"))
