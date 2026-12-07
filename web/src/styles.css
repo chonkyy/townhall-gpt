@@ -615,14 +615,14 @@ a.chip.contact:hover .ck { color: var(--accent-soft); }
   .composer::after, .rr-card::after { display: none; }
 }
 /* ===== + menu: a small "pocket" grows up out of the prompt bar's top-left corner (Figma riff "ai-dock", Claude palette)
-   The bar's glass fill lives on .composer::before and its rim on ::after. While the pocket is out (.pocket), app.js draws
-   the outline of bar + pocket as one SVG path (rounded corners, a concave curve where the pocket meets the bar) and sets it
-   as --pocket-mask (clips the glass) and --pocket-rim (the rim stroke), frame by frame as the pocket grows:
+   The bar's glass fill lives on .composer::before and its rim on ::after. While the pocket is out (.pocket), app.js builds
+   the outline of bar + pocket as one path (rounded corners, a concave curve where the pocket meets the bar), clips the glass
+   to it (--pocket-clip, a CSS path()) and strokes it in an inline <svg class="pocket-rim">, frame by frame as it grows:
    450ms spring cubic-bezier(.3,1.18,.5,1) out, 360ms cubic-bezier(.5,0,.2,1) back. The composer's own box never changes
    size, so nothing else on the page moves. Rows settle in from 7px below out of a blur, 50ms apart. */
 .composer { isolation: isolate; background: transparent; border-color: transparent; box-shadow: var(--glass-drop); transition: box-shadow .3s; }
 .composer:focus-within { background: transparent; border-color: transparent; box-shadow: 0 0 0 3px rgba(207, 123, 89, .16), var(--glass-drop); }
-.composer.pocket, .composer.pocket:focus-within { box-shadow: 0 60px 60px -60px rgba(217, 119, 87, .72), 0 20px 20px -16px rgba(217, 119, 87, .2), 0 12px 30px -5px rgba(0, 0, 0, .45); }
+.composer.ext-open, .composer.ext-open:focus-within { box-shadow: 0 60px 60px -60px rgba(217, 119, 87, .72), 0 20px 20px -16px rgba(217, 119, 87, .2), 0 12px 30px -5px rgba(0, 0, 0, .45); }
 .composer::before {
   content: ""; position: absolute; z-index: -1; pointer-events: none;
   inset: -1px; top: calc(-1px - var(--ext, 0px)); border-radius: 22px;
@@ -635,22 +635,23 @@ a.chip.contact:hover .ck { color: var(--accent-soft); }
 .composer:focus-within::before { border-color: rgba(255, 255, 255, .3); }
 .composer.pocket::before {
   border-color: transparent; border-radius: 0; box-shadow: none;
+  -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur);
+  clip-path: var(--pocket-clip);
+}
+.composer.ext-open::before {
   background:
     radial-gradient(130% 100% at 50% 0%, transparent 61%, rgba(196, 71, 60, .1) 77%, rgba(204, 90, 52, .16) 84%, rgba(217, 119, 87, .24) 92%),
     var(--glass-fill), rgba(34, 34, 34, .82);
-  -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur);
-  -webkit-mask: var(--pocket-mask) 0 0 / 100% 100% no-repeat; mask: var(--pocket-mask) 0 0 / 100% 100% no-repeat;
 }
-.composer.pocket::after {
-  padding: 0; border-radius: 0; -webkit-mask: none; mask: none;
-  background: var(--pocket-rim) 0 0 / 100% 100% no-repeat;
-}
+.composer.pocket::after { display: none; }
+.pocket-rim { display: none; position: absolute; left: -1px; top: calc(-1px - var(--ext, 0px)); width: calc(100% + 2px); height: calc(100% + 2px + var(--ext, 0px)); pointer-events: none; overflow: visible; }
+.composer.pocket .pocket-rim { display: block; }
 
 /* The pocket's content: anchored to the bar's top-left (not the + button), no box of its own. app.js clips it to the pocket. */
 .plus-wrap { position: static; }
 #plusMenu {
   position: absolute; left: 0; right: auto; bottom: 100%; z-index: 1; width: max-content; min-width: 0; max-width: calc(100% - 40px);
-  padding: 8px 12px 2px 8px; background: none; border: 0; border-radius: 0; box-shadow: none;
+  padding: 8px; background: none; border: 0; border-radius: 0; box-shadow: none;
   -webkit-backdrop-filter: none; backdrop-filter: none; animation: none;
 }
 
@@ -659,7 +660,7 @@ a.chip.contact:hover .ck { color: var(--accent-soft); }
 #plusBtn[aria-expanded="true"] .ico { transform: rotate(45deg); }
 
 .dock-row {
-  position: relative; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 10px;
+  position: relative; align-items: center; gap: 10px; padding: 8px 12px; border-radius: 10px;
   transition: background-color .18s ease-in-out;
 }
 .composer.ext-open #plusMenu .dock-row { animation: dock-row-in .45s cubic-bezier(.22, 1, .36, 1) both; animation-delay: calc(.08s + var(--i, 0) * .05s); }
@@ -679,7 +680,7 @@ a.chip.contact:hover .ck { color: var(--accent-soft); }
 .dock-sub { font-size: 11px; color: rgba(255, 255, 255, .45); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .dock-arrow { font-size: 11px; font-weight: 500; color: rgba(255, 255, 255, .7); opacity: 0; transform: translateX(-3px);
   transition: opacity .18s ease-in-out, transform .25s cubic-bezier(.22, 1, .36, 1); }
-.dock-tag { margin-left: auto; font-size: 11px; font-weight: 500; color: rgba(255, 255, 255, .6); white-space: nowrap;
+.dock-tag { margin-left: 14px; font-size: 11px; font-weight: 500; color: rgba(255, 255, 255, .6); white-space: nowrap;
   border: 1px solid rgba(255, 255, 255, .16); border-radius: 6px; padding: 1px 6px; }
 #plusMenu .dock-row:hover, #plusMenu .dock-row:focus-visible { background: rgba(255, 255, 255, .1); }
 .dock-row:hover .dock-lead, .dock-row:focus-visible .dock-lead { color: #D97757; transform: scale(1.12); }
@@ -687,10 +688,10 @@ a.chip.contact:hover .ck { color: var(--accent-soft); }
 .dock-row:active .dock-lead { transform: scale(.85); transition-duration: .1s; }
 
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-  .composer.pocket::before { background: var(--glass-fill), #2A2A2A; }
+  .composer.ext-open::before { background: var(--glass-fill), #2A2A2A; }
 }
 @media (prefers-reduced-transparency: reduce) {
-  .composer.pocket::before { background: var(--glass-fill), #2A2A2A; -webkit-backdrop-filter: none; backdrop-filter: none; }
+  .composer.pocket::before, .composer.ext-open::before { background: var(--glass-fill), #2A2A2A; -webkit-backdrop-filter: none; backdrop-filter: none; }
 }
 @media (prefers-reduced-motion: reduce) {
   .composer.ext-open #plusMenu .dock-row { animation: glass-fade .2s ease-out both; }
@@ -699,6 +700,6 @@ a.chip.contact:hover .ck { color: var(--accent-soft); }
   .dock-row:hover .dock-lead, .dock-row:focus-visible .dock-lead { transform: none; }
 }
 @media (prefers-contrast: more) {
-  .composer::before, .composer.pocket::before { background: var(--panel); -webkit-backdrop-filter: none; backdrop-filter: none; }
+  .composer::before, .composer.ext-open::before { background: var(--panel); -webkit-backdrop-filter: none; backdrop-filter: none; }
   .composer::before { border-color: #8A8A8A; }
 }

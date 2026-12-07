@@ -582,33 +582,45 @@
   // The + menu is a small "pocket" that grows up out of the prompt bar's top-left corner. The bar and the pocket are
   // one shape: drawPocket() builds their shared outline as an SVG path and hands it to styles.css as a mask (the glass)
   // and a stroke (the rim), and clips the menu to the pocket. animatePocket() redraws it each frame as it grows.
-  const POCKET = { barR: 22, topR: 14, curveR: 10 };
+  const POCKET = { barR: 22, topR: 18, curveR: 12 }; // pocket corner = row pill radius (10) + its 8px inset
   function pocketPath(W, H, w, h, o) {
     // o insets the path for the rim stroke. Pocket: x 0..w, y 0..h. Bar: x 0..W, y h..h+H.
-    const R = POCKET.barR - o, r = Math.min(POCKET.topR - o, h / 2), f = Math.max(0, Math.min(POCKET.curveR, h / 2, W - w - R - 2));
+    const R = POCKET.barR - o, r = Math.max(0, Math.min(POCKET.topR - o, h / 2)), f = Math.max(0, Math.min(POCKET.curveR, h / 2, W - w - R - 2));
     const tl = h >= R ? r : R + (r - R) * (h / R); // top-left corner eases from the bar's radius to the pocket's as it grows
     const x0 = o, y0 = o, x1 = W - o, y1 = h + H - o, n = (v) => v.toFixed(2);
     return [`M${n(x0)},${n(y0 + tl)}`, `A${n(tl)},${n(tl)} 0 0 1 ${n(x0 + tl)},${n(y0)}`,
-      `L${n(w - r)},${n(y0)}`, `A${n(r)},${n(r)} 0 0 1 ${n(w)},${n(y0 + r)}`,
-      `L${n(w)},${n(h + o - f)}`, `A${n(f)},${n(f)} 0 0 0 ${n(w + f)},${n(h + o)}`,
+      `L${n(w - r)},${n(y0)}`, `A${n(r)},${n(r)} 0 0 1 ${n(w - o)},${n(y0 + r)}`,
+      `L${n(w - o)},${n(h + o - f)}`, `A${n(f)},${n(f)} 0 0 0 ${n(w - o + f)},${n(h + o)}`,
       `L${n(x1 - R)},${n(h + o)}`, `A${n(R)},${n(R)} 0 0 1 ${n(x1)},${n(h + o + R)}`,
       `L${n(x1)},${n(y1 - R)}`, `A${n(R)},${n(R)} 0 0 1 ${n(x1 - R)},${n(y1)}`,
       `L${n(x0 + R)},${n(y1)}`, `A${n(R)},${n(R)} 0 0 1 ${n(x0)},${n(y1 - R)}`, "Z"].join(" ");
   }
-  const svgUrl = (svg) => `url("data:image/svg+xml,${encodeURIComponent(svg)}")`;
-  let pocketH = 0;
-  function drawPocket(h) {
+  // The rim: an inline SVG (updated synchronously each frame; a data-URL image would decode late and flicker)
+  const SVGNS = "http://www.w3.org/2000/svg";
+  const rimSvg = document.createElementNS(SVGNS, "svg");
+  rimSvg.setAttribute("class", "pocket-rim");
+  rimSvg.setAttribute("aria-hidden", "true");
+  rimSvg.innerHTML = '<defs><linearGradient id="pocketRimGrad" x1="0" y1="0" x2="1" y2="1">'
+    + '<stop offset="0" stop-color="#FFEDE5" stop-opacity=".5"/><stop offset=".3" stop-color="#fff" stop-opacity=".1"/>'
+    + '<stop offset=".7" stop-color="#fff" stop-opacity=".06"/><stop offset="1" stop-color="#FFEDE5" stop-opacity=".26"/></linearGradient></defs>'
+    + '<path fill="none" stroke="url(#pocketRimGrad)" stroke-width="1"/>';
+  $("composer").appendChild(rimSvg);
+  // The menu lives in the bar itself (not inside the input row) so it lines up with the pocket outline
+  $("composer").appendChild($("plusMenu"));
+  const rimPath = rimSvg.querySelector("path");
+
+  let pocketH = 0, dims = null; // dims: sizes measured once per animation (or on resize), not every frame
+  const measurePocket = () => {
     const c = $("composer"), m = $("plusMenu");
-    const W = c.offsetWidth, H = c.offsetHeight, w = Math.min(m.offsetWidth, W - 60), T = H + h;
+    dims = { W: c.offsetWidth, H: c.offsetHeight, w: Math.min(m.offsetWidth, c.offsetWidth - 60), mh: m.offsetHeight };
+  };
+  function drawPocket(h) {
+    const c = $("composer"), m = $("plusMenu"), { W, H, w, mh } = dims;
     pocketH = h;
     c.style.setProperty("--ext", h.toFixed(2) + "px");
-    const box = `xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${T.toFixed(2)}" preserveAspectRatio="none"`;
-    c.style.setProperty("--pocket-mask", svgUrl(`<svg ${box}><path d="${pocketPath(W, H, w, h, 0)}" fill="#000"/></svg>`));
-    c.style.setProperty("--pocket-rim", svgUrl(`<svg ${box}><defs><linearGradient id="g" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="${W}" y2="${T.toFixed(2)}">`
-      + `<stop offset="0" stop-color="#FFEDE5" stop-opacity=".5"/><stop offset=".3" stop-color="#fff" stop-opacity=".1"/>`
-      + `<stop offset=".7" stop-color="#fff" stop-opacity=".06"/><stop offset="1" stop-color="#FFEDE5" stop-opacity=".26"/></linearGradient></defs>`
-      + `<path d="${pocketPath(W, H, w, h, 0.5)}" fill="none" stroke="url(#g)" stroke-width="1"/></svg>`));
-    m.style.clipPath = `inset(${Math.max(0, m.offsetHeight - h - 12).toFixed(2)}px 0 -2px 0)`;
+    c.style.setProperty("--pocket-clip", `path("${pocketPath(W, H, w, h, 0)}")`);
+    rimPath.setAttribute("d", pocketPath(W, H, w, h, 0.5));
+    m.style.clipPath = `inset(${Math.max(0, mh - h).toFixed(2)}px 0 0 0)`;
   }
   // Cubic-bezier easing (same curves as the Figma riff)
   function bezier(x1, y1, x2, y2) {
@@ -629,7 +641,7 @@
     pocketAnim = requestAnimationFrame(step);
   }
   // Keep the outline right if the bar changes size while the pocket is out (typing a long message, resizing the window)
-  new ResizeObserver(() => { if ($("composer").classList.contains("pocket")) drawPocket(pocketH); }).observe($("composer"));
+  new ResizeObserver(() => { if ($("composer").classList.contains("pocket")) { measurePocket(); drawPocket(pocketH); } }).observe($("composer"));
 
   function toggleMenu(open) {
     const m = $("plusMenu"), c = $("composer");
@@ -638,8 +650,10 @@
       if (c.classList.contains("ext-open")) return;
       m.classList.remove("closing");
       m.hidden = false;
+      measurePocket();
+      drawPocket(pocketH); // first frame drawn before the class goes on, so the glass never shows unclipped
       c.classList.add("pocket", "ext-open");
-      animatePocket(m.offsetHeight, 450, EASE_OUT);
+      animatePocket(dims.mh, 450, EASE_OUT);
       return;
     }
     if (m.hidden || m.classList.contains("closing")) return;
@@ -648,12 +662,12 @@
     animatePocket(0, 360, EASE_IN, () => {
       m.hidden = true; m.classList.remove("closing"); m.style.clipPath = "";
       c.classList.remove("pocket");
-      ["--ext", "--pocket-mask", "--pocket-rim"].forEach((v) => c.style.removeProperty(v));
+      ["--ext", "--pocket-clip"].forEach((v) => c.style.removeProperty(v));
     });
   }
-  $("plusBtn").addEventListener("click", (e) => { e.stopPropagation(); toggleMenu($("plusMenu").hidden); });
+  $("plusBtn").addEventListener("click", (e) => { e.stopPropagation(); toggleMenu(!$("composer").classList.contains("ext-open")); });
   document.addEventListener("click", (e) => {
-    if (!e.target.closest(".plus-wrap")) toggleMenu(false);
+    if (!e.target.closest(".plus-wrap, #plusMenu")) toggleMenu(false);
     if (!e.target.closest("#promptSearch") && !e.target.closest("#composer")) hidePromptSearch();
   });
   document.addEventListener("keydown", (e) => { if (e.key === "Escape") { toggleMenu(false); clearGuide(); pendingRefs = new Set(); } });
