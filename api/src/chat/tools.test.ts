@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { emptyCaseState, type CaseState } from "../shared/types.js";
+import { emptyCaseState, type CaseState, type UIBlock } from "../shared/types.js";
 import { runTool, type ToolContext } from "./tools.js";
 import { caseStateForModel, dynamicPrompt, staticPrompt } from "./systemPrompt.js";
 
@@ -143,7 +143,7 @@ describe("lookup_local_info", () => {
     expect(r.result.missedCollectionsGoTo).toBe("SWCorp");
     expect(c.blocks.map((b) => b.type)).toEqual(["info_card"]);
     const b = c.blocks[0] as Extract<typeof c.blocks[0], { type: "info_card" }>;
-    expect(b.info.schedule.sample).toBe(true);
+    expect(b.info.schedule?.sample).toBe(true);
     expect(c.caseState.location).toMatchObject({ area: "Taman Tun Dr Ismail", state: "Kuala Lumpur" });
     expect(c.caseState.lang).toBe("ms");
     expect(c.caseState.category).toBeUndefined();
@@ -174,20 +174,46 @@ describe("lookup_local_info", () => {
     const c = ctx();
     runTool("lookup_local_info", { topic: "waste_schedule", ...loc }, c);
     const b = c.blocks[0] as Extract<typeof c.blocks[0], { type: "info_card" }>;
-    expect(b?.info.schedule.id).toBe(id);
+    expect(b?.info.schedule?.id).toBe(id);
   });
 
-  it("an area without sample data falls back to demo data and names the collector", () => {
+  it("an area without sample data gets demo data plus a card with only who collects and the report button", () => {
+    type Info = Extract<UIBlock, { type: "info_card" }>["info"];
+    const card = (c: ToolContext) => (c.blocks[0] as Extract<UIBlock, { type: "info_card" }>).info as Info;
+
     const sibu = ctx();
-    const r = runTool("lookup_local_info", { topic: "waste_schedule", area: "Taman Desa Jaya", city: "Sibu", state: "Sarawak" }, sibu);
+    const r = runTool("lookup_local_info", { topic: "waste_schedule", lang: "ms", area: "Taman Desa Jaya", city: "Sibu", state: "Sarawak" }, sibu);
     expect(r.result.found).toBe(false);
     expect(String(r.result.next)).toContain("(demo data)");
-    expect(sibu.blocks).toEqual([]);
-    const jb = runTool("lookup_local_info", { topic: "waste_schedule", area: "Taman Molek", state: "Johor" }, ctx());
-    expect(jb.result.collectedBy).toBe("SWCorp");
+    expect(card(sibu)).toEqual({ topic: "waste_schedule", area: "Taman Desa Jaya, Sibu", state: "Sarawak", collectedBy: expect.stringMatching(/Sibu/) });
+    expect(sibu.caseState.location).toMatchObject({ area: "Taman Desa Jaya", city: "Sibu", state: "Sarawak" });
+    // The missed-collection report then routes to the same council
+    runTool("update_case", { category: "rubbish_dumping" }, sibu);
+    expect(sibu.caseState.routing?.primary.name).toBe(card(sibu).collectedBy);
+
+    const jb = ctx();
+    expect(runTool("lookup_local_info", { topic: "waste_schedule", lang: "en", area: "Taman Molek", state: "Johor" }, jb).result.collectedBy).toBe("SWCorp");
+    expect(card(jb).schedule).toBeUndefined();
+    expect(card(jb).collectedBy).toBe("SWCorp");
+
     // Another area in a demo city does not borrow the city's schedule
-    const gt = runTool("lookup_local_info", { topic: "waste_schedule", area: "Taman Lain", city: "George Town", state: "Penang" }, ctx());
-    expect(gt.result.found).toBe(false);
+    const gt = ctx();
+    expect(runTool("lookup_local_info", { topic: "waste_schedule", lang: "en", area: "Taman Lain", city: "George Town", state: "Penang" }, gt).result.found).toBe(false);
+    expect(card(gt).schedule).toBeUndefined();
+
+    // Unknown town: the card falls back to "the local council" (no collectedBy), the model gets a name
+    const unknown = ctx();
+    const u = runTool("lookup_local_info", { topic: "waste_schedule", lang: "en", area: "Kampung Xyz", state: "Terengganu" }, unknown);
+    expect(card(unknown).collectedBy).toBeUndefined();
+    expect(u.result.collectedBy).toContain("Kampung Xyz");
+  });
+
+  it("missing details or topic other: no card", () => {
+    for (const input of [{ topic: "waste_schedule", lang: "en", state: "Selangor" }, { topic: "waste_schedule", lang: "en", area: "Taman Melati" }, { topic: "other", lang: "en", area: "TTDI" }]) {
+      const c = ctx();
+      runTool("lookup_local_info", input, c);
+      expect(c.blocks).toEqual([]);
+    }
   });
 
   it("asks for the area or state when missing; other topics use demo data", () => {

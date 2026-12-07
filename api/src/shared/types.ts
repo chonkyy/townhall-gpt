@@ -89,11 +89,13 @@ export interface Schedule {
   sample: true;
 }
 
-/** Info card payload (lookup_local_info). */
+/** Info card payload (lookup_local_info). Without a schedule the card shows only who collects there
+ *  (from the routing data; absent = an unnamed local council) and the missed-collection button. */
 export interface LocalInfo {
   topic: "waste_schedule";
   area: string; city?: string; state: string;
-  schedule: Omit<Schedule, "areaAliases">;
+  schedule?: Omit<Schedule, "areaAliases">;
+  collectedBy?: string;
 }
 
 export interface ChatResponse {

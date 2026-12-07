@@ -281,6 +281,12 @@ export function findSchedule(loc: CaseLocation, stateCode?: string): Schedule | 
   return best?.s;
 }
 
+/** Keep the place for a follow-up report ("Report a missed collection"), unless a case is already under way. */
+function keepPlace(ctx: ToolContext, location: CaseLocation) {
+  const cs = ctx.caseState;
+  if (!cs.category || cs.stage === "submitted") ctx.caseState = { ...cs, location };
+}
+
 function lookupLocalInfo(input: Input, ctx: ToolContext) {
   const topic = oneOf(INFO_TOPICS, input.topic, "topic");
   if (!topic) throw new ToolInputError("topic is required");
@@ -298,10 +304,19 @@ function lookupLocalInfo(input: Input, ctx: ToolContext) {
   if (!schedule) {
     if (!state) return { found: false, missing: ["state"], next: "Ask which state or city this is in, then call lookup_local_info again." };
     if (!loc.area) return { found: false, missing: ["area"], next: "Ask which area or taman they live in." };
-    const hint = state.wasteBy === "swcorp"
-      ? `SWCorp${state.code === "KUL" ? " (collected by Alam Flora)" : ""}`
-      : council?.name ?? `the local council for ${loc.city ?? loc.area}`;
-    return { found: false, collectedBy: hint, next: `No sample schedule for this area. ${demoData} Then offer to report a missed collection.` };
+    // Who collects comes from the routing data (states.json / councils.json), never from the model.
+    const collectedBy = state.wasteBy === "swcorp"
+      ? (state.code === "KUL" ? "Alam Flora (SWCorp)" : getAgency("swcorp").shortName)
+      : council?.name;
+    const place = [loc.area, loc.city && loc.city !== loc.area ? loc.city : undefined].filter(Boolean).join(", ");
+    ctx.blocks.push({ type: "info_card", info: { topic: "waste_schedule", area: place, state: state.name, ...(collectedBy ? { collectedBy } : {}) } });
+    keepPlace(ctx, { ...loc, state: loc.state ?? state.name });
+    return {
+      found: false,
+      collectedBy: collectedBy ?? `the local council for ${loc.city ?? loc.area}`,
+      shown: "card with who collects here and a 'Report a missed collection' button (no schedule on it)",
+      next: `No sample schedule for this area. ${demoData} Do not say the card shows the schedule. Then offer to report a missed collection.`,
+    };
   }
 
   const councilName = councils.find((c) => c.id === schedule.councilId)?.name;
@@ -310,11 +325,7 @@ function lookupLocalInfo(input: Input, ctx: ToolContext) {
   const info: LocalInfo = { topic: "waste_schedule", area: schedule.area, ...(loc.city ? { city: loc.city } : {}), state: stateName, schedule: shown };
   ctx.blocks.push({ type: "info_card", info });
 
-  // Keep the place for a follow-up report ("Report a missed collection"), unless a case is already under way.
-  const cs = ctx.caseState;
-  if (!cs.category || cs.stage === "submitted") {
-    ctx.caseState = { ...cs, location: { ...loc, area: loc.area ?? schedule.area, state: loc.state ?? stateName } };
-  }
+  keepPlace(ctx, { ...loc, area: loc.area ?? schedule.area, state: loc.state ?? stateName });
 
   const reportTo = schedule.agencyId === "swcorp" ? getAgency("swcorp").shortName : councilName ?? schedule.collector;
   return {
