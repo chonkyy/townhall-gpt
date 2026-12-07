@@ -497,7 +497,12 @@
 
   // ----- Composer -----
   const input = $("input");
+  // Home suggestions show only while the bar is empty and the + menu is closed; otherwise they fade out (styles.css)
+  function syncChips() {
+    $("main").classList.toggle("chips-off", input.value.length > 0 || $("composer").classList.contains("ext-open"));
+  }
   function syncComposer() {
+    syncChips();
     const has = input.value.trim().length > 0 || photos.some((p) => p.state === "done");
     $("sendBtn").hidden = !has || voiceMode;
     $("voiceBtn").hidden = has && !voiceMode;
@@ -625,12 +630,14 @@
       menuH = m.offsetHeight;
       drawPocket(pocketH); // first frame drawn before the class goes on, so the panel never shows unclipped
       c.classList.add("pocket", "ext-open");
+      syncChips();
       animatePocket(menuH, 450, EASE_OUT);
       return;
     }
     if (m.hidden || m.classList.contains("closing")) return;
     m.classList.add("closing");
     c.classList.remove("ext-open");
+    syncChips();
     animatePocket(0, 360, EASE_IN, () => {
       m.hidden = true; m.classList.remove("closing"); m.style.clipPath = "";
       c.classList.remove("pocket");

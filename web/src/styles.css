@@ -122,6 +122,9 @@ button { font: inherit; color: inherit; cursor: pointer; border: 0; background: 
 .prompt-search { margin-top: 8px; background: var(--panel); border: 1px solid #3A3A3A; border-radius: 16px; padding: 6px; max-height: 320px; overflow-y: auto; box-shadow: 0 8px 24px rgba(0,0,0,.35); z-index: 7; }
 .ps-head { font-size: 12px; color: var(--dim); padding: 6px 8px 0; }
 .main.searching #chips { display: none; }
+/* Suggestions fade out while the bar has text or the + menu is open (app.js syncChips), and back in after */
+#chips { transition: opacity .3s ease-out, visibility 0s; }
+.main.chips-off #chips { opacity: 0; visibility: hidden; transition: opacity .2s ease-in, visibility 0s .2s; }
 .main[data-mode="chat"] .prompt-search { position: absolute; left: 24px; right: 24px; bottom: calc(100% - 2px); margin: 0; }
 /* Suggestions */
 .chips { display: flex; flex-direction: column; gap: 4px; margin-top: 24px; align-items: flex-start; padding-left: 8px; }
