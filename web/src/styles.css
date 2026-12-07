@@ -62,8 +62,7 @@ button { font: inherit; color: inherit; cursor: pointer; border: 0; background: 
 .composer-wrap { width: 100%; max-width: 700px; padding: 0 24px 28px; margin: auto 0; }
 .hero-badge { margin: 0 auto 10px; display: grid; place-items: center; }
 .hero-logo { width: 120px; height: 120px; }
-.hero { font: 400 44px/1.15 var(--display); text-align: center; margin: 0 0 10px; color: var(--text); }
-.hero-sub { text-align: center; margin: 0 auto 30px; max-width: 480px; }
+.hero { font: 400 44px/1.15 var(--display); text-align: center; margin: 0 0 28px; color: var(--text); }
 
 .composer { background: var(--panel); border: 1px solid #3A3A3A; border-radius: 22px; padding: 8px 10px; position: relative; }
 .composer:focus-within { border-color: #5A5A5A; }
@@ -133,7 +132,7 @@ button { font: inherit; color: inherit; cursor: pointer; border: 0; background: 
 .chips.inline .chip:hover { background: var(--panel-hover); }
 
 /* Chat mode */
-.main[data-mode="chat"] .hero, .main[data-mode="chat"] .hero-sub, .main[data-mode="chat"] .hero-badge, .main[data-mode="chat"] .chips#chips { display: none; }
+.main[data-mode="chat"] .hero, .main[data-mode="chat"] .hero-badge, .main[data-mode="chat"] .chips#chips { display: none; }
 .main[data-mode="chat"] .composer-wrap { margin: 0; padding-top: 10px; }
 .main[data-mode="home"] .thread { display: none; }
 /* Full-width scroller so the scrollbar sits at the right edge; content stays in a centered 652px column */
