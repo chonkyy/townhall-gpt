@@ -127,6 +127,11 @@ Builder: solo, using Claude Code. Spec: `requirements.md`, `design.md`.
   - Confirm the caps and throttling; `npm run deploy`
   - _Requirements: 10.4, 11.1–11.5, 12.5_
 
+- [x] 15B. Mobile responsive sweep (8 Dec, early morning, CSS only, scoped to ≤ 800 px)
+  - Phase 0: sidebar drawer restored (`position: fixed` was overridden by the glass block), scrim + close on tap, `100dvh` + safe areas, 16 px inputs (no iOS zoom)
+  - Phase 1: every view at 360/390/430 px: home, chat + cards, My reports/Track, Who handles this?, Agency Inbox, modals, toast, voice
+  - Phase 2: tap targets ≥ 40 px, landscape, hover-only controls; desktop regression screenshots
+
 - [ ] 16. 🧊 FEATURE FREEZE 17:00. Rehearse and record (≈2–3 h)
   - Run the demo script (design.md §10) twice on the **live URL** in a fresh incognito window. Fix only blockers
   - Capture product screenshots (no URLs with tokens, no AWS console with account IDs or keys)

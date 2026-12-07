@@ -1662,6 +1662,11 @@
     setCollapsedLabel();
     try { localStorage.setItem("sidebarCollapsed", c ? "1" : "0"); } catch (_) {}
   }
+  // Mobile drawer: tap the scrim or press Esc to close it
+  $("sideScrim").addEventListener("click", () => sidebar.classList.remove("open"));
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && isMobile() && sidebar.classList.contains("open")) sidebar.classList.remove("open");
+  });
   $("sideToggle").addEventListener("click", () => {
     if (isMobile()) sidebar.classList.remove("open");
     else setCollapsed(!sidebar.classList.contains("collapsed"));

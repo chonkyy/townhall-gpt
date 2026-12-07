@@ -51,7 +51,7 @@ button { font: inherit; color: inherit; cursor: pointer; border: 0; background: 
 [hidden] { display: none !important; }
 :focus-visible { outline: 2px solid var(--accent-soft); outline-offset: 2px; }
 
-.app { display: flex; height: 100vh; }
+.app { display: flex; height: 100vh; height: 100dvh; }
 
 /* Sidebar */
 .sidebar { width: 272px; background: var(--side); display: flex; flex-direction: column; padding: 16px 10px; flex-shrink: 0; }
@@ -852,7 +852,7 @@ a.chip.contact:hover .ck { color: var(--accent-soft); }
 /* Backdrop: the drifting corner glows now sit behind the whole app, so the sidebar glass has something to pick up too.
    .main is no longer isolated, so the hero orb's screen/multiply blend still reaches the real page behind it. */
 .app {
-  position: relative; isolation: isolate; overflow: hidden;
+  position: relative; isolation: isolate; overflow: hidden; overflow: clip; /* clip: the glow layer can't make .app scrollable (focus/scrollIntoView would shift the whole app) */
   background: radial-gradient(40% 35% at 60% 42%, rgba(var(--ink), .025), transparent 70%), var(--bg);
 }
 .app::before {
@@ -869,13 +869,12 @@ a.chip.contact:hover .ck { color: var(--accent-soft); }
 
 /* Sidebar: one floating glass pane (no live blur on desktop: nothing scrolls under it, and the glows are already soft) */
 .sidebar {
-  position: relative;
   background: var(--glass-fill), var(--glass-pane);
   border: 1px solid var(--hairline);
   box-shadow: var(--glass-edge), var(--glass-drop);
 }
 @media (min-width: 801px) {
-  .sidebar { margin: 10px 0 10px 10px; border-radius: 26px; }
+  .sidebar { position: relative; margin: 10px 0 10px 10px; border-radius: 26px; }
   .sidebar.collapsed { margin: 0; border-width: 0; }
 }
 @media (max-width: 800px) {
@@ -1641,3 +1640,77 @@ a.contact-tile:active { transform: scale(.97); transition-duration: .1s; }
 .rp-head { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 14px; margin-bottom: 8px; }
 .rp-head h2 { margin: 0; }
 .rp-head .disclaimer-pill { margin-top: 4px; }
+
+/* ===== Mobile (≤ 800px): drawer scrim, safe areas, no iOS input zoom ===== */
+.side-scrim { display: none; }
+@media (max-width: 800px) {
+  .side-scrim {
+    display: block; position: fixed; inset: 0; z-index: 9; background: var(--scrim);
+    opacity: 0; pointer-events: none; transition: opacity .3s ease;
+  }
+  .sidebar.open ~ .side-scrim { opacity: 1; pointer-events: auto; }
+  .sidebar { inset: calc(8px + env(safe-area-inset-top)) auto calc(8px + env(safe-area-inset-bottom)) calc(8px + env(safe-area-inset-left)); width: min(300px, calc(100vw - 56px)); }
+  .top-tools { top: calc(10px + env(safe-area-inset-top)); left: calc(10px + env(safe-area-inset-left)); }
+  .composer-wrap { padding-bottom: calc(16px + env(safe-area-inset-bottom)); }
+  /* iOS zooms into any field under 16px */
+  .composer textarea, .search-top input, .field input, .contact-fields input, .track-form input, .respond-form textarea, .respond-form input, select { font-size: 16px; }
+}
+@media (max-width: 800px) and (prefers-reduced-motion: reduce) { .side-scrim { transition: none; } }
+
+/* ===== Mobile layout: tighter gutters, full-width replies, centred toast ===== */
+@media (max-width: 800px) {
+  .thread { padding: calc(58px + env(safe-area-inset-top)) 14px 10px; gap: 16px; }
+  .msg { max-width: 92%; }
+  .msg.bot { max-width: 100%; }
+  .card { padding: 16px; }
+  .composer-wrap { padding-inline: 12px; }
+  #view-home { padding-top: calc(52px + env(safe-area-inset-top)); }
+  .hero { margin-bottom: 36px; }
+  .page { padding: calc(64px + env(safe-area-inset-top)) 16px calc(32px + env(safe-area-inset-bottom)); }
+  .page h2 { font-size: 28px; }
+  .toast { left: 12px; right: 12px; top: calc(12px + env(safe-area-inset-top)); max-width: none; }
+}
+@media (max-width: 380px) { .hero { font-size: 31px; } }
+@media (max-width: 800px) {
+  /* status chips: one swipeable row instead of wrapping onto two */
+  .rp-tools { flex-wrap: nowrap; }
+  .rp-chips { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; min-width: 0; margin: -4px; padding: 4px; }
+  .rp-chips::-webkit-scrollbar { display: none; }
+  .rp-chip { flex: none; }
+  .rp-toggle { flex: none; }
+}
+@media (max-width: 800px) {
+  .rp-chips { -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 18px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 18px), transparent); }
+}
+/* touch screens: no keyboard hints in the search palette; panels size to the visible viewport (keyboard open) */
+@media (hover: none) and (pointer: coarse) { .search-foot { display: none; } }
+@media (max-width: 800px) {
+  .search-overlay { padding-top: calc(12px + env(safe-area-inset-top)); }
+  .search-modal { width: calc(100vw - 24px); max-height: 78vh; max-height: 70dvh; }
+}
+/* Narrow phones: two-row prompt bar (text on top, + and mic/voice below), so the text gets the full width */
+@media (max-width: 520px) {
+  .composer-row { flex-wrap: wrap; row-gap: 0; }
+  .composer textarea { order: -1; flex: 1 0 100%; padding: 8px 8px 2px; }
+  .composer .right-tools { margin-left: auto; }
+}
+@media (max-width: 800px) {
+  /* voice mode: the X stays level with the round mic after the smaller mobile composer padding */
+  .voice-end { right: 12px; bottom: calc(25px + env(safe-area-inset-bottom)); }
+  .voice-stage { padding: calc(56px + env(safe-area-inset-top)) 16px 8px; bottom: calc(100px + env(safe-area-inset-bottom)); }
+  .voice-caption { font-size: 18px; }
+}
+/* Touch: small controls get a bigger hit area */
+@media (pointer: coarse) {
+  .side-toggle, .search-close { width: 40px; height: 40px; }
+  .recent .conv-row .conv-del { width: 32px; height: 32px; margin-top: -16px; right: 2px; }
+  .rp-tog { width: 40px; height: 34px; }
+}
+/* Short screens (phone landscape): compact hero so the prompt bar stays on screen */
+@media (max-height: 520px) {
+  #view-home { padding-top: 54px; }
+  .hero { font-size: 26px; margin-bottom: 8px; }
+  .hero-badge { margin-bottom: 14px; }
+  .hero-orb { width: 120px; height: 120px; margin: -26px 0 -22px; }
+  .composer-wrap { padding-bottom: calc(12px + env(safe-area-inset-bottom)); }
+}
