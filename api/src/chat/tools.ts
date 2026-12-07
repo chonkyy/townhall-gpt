@@ -1,7 +1,7 @@
 // Converse tools (design.md §6.3). The model fills the case through these tools; route() picks the agency.
 // Executors are pure: they take the current CaseState and return the next one plus UI blocks. No AWS calls.
 import type { Tool, ToolConfiguration } from "@aws-sdk/client-bedrock-runtime";
-import type { CaseLocation, CaseState, Category, Lang, LocalInfo, RoutingResult, Schedule, UIBlock, Weekday } from "../shared/types.js";
+import type { CaseLocation, CaseState, Category, Council, Lang, LocalInfo, StateInfo, RoutingResult, Schedule, UIBlock, Weekday } from "../shared/types.js";
 import { contains, isMissing, normalize, resolveLocation, route } from "../routing/route.js";
 import { councils, getAgency, schedules } from "../data/index.js";
 import { isBlockedChannel } from "../shared/delivery.js";
@@ -293,6 +293,37 @@ export function findSchedule(loc: CaseLocation, stateCode?: string): Schedule | 
   return best?.s;
 }
 
+// Areas without curated data get a made-up but stable sample schedule (demo): the same area always
+// gives the same days. Who collects still comes from the routing data, never from the model.
+const PATTERNS: Weekday[][] = [["mon", "wed", "fri"], ["tue", "thu", "sat"], ["mon", "thu"], ["tue", "fri"], ["wed", "sat"]];
+const WINDOWS = ["07:00-11:00", "07:30-12:00", "08:00-12:00", "06:30-10:30"];
+const ALL_DAYS: Weekday[] = ["mon", "tue", "wed", "thu", "fri", "sat"];
+
+function hash(text: string): number {
+  let h = 2166136261;
+  for (const ch of text) h = Math.imul(h ^ ch.codePointAt(0)!, 16777619) >>> 0;
+  return h;
+}
+
+export function generatedSchedule(loc: CaseLocation, state: StateInfo, council?: Council): Schedule {
+  const h = hash(`${normalize(loc.area)}|${normalize(loc.city)}|${state.code}`);
+  const domestic = PATTERNS[h % PATTERNS.length];
+  const free = ALL_DAYS.filter((d) => !domestic.includes(d));
+  const swcorp = state.wasteBy === "swcorp";
+  return {
+    id: `generated-${h.toString(36)}`, councilId: council?.id ?? "", state: state.code,
+    area: [loc.area, loc.city && loc.city !== loc.area ? loc.city : undefined].filter(Boolean).join(", "),
+    areaAliases: [],
+    // Empty collector = an unnamed local council: the card says "the local council for {area}" in the user's language
+    collector: swcorp ? (state.code === "KUL" ? "Alam Flora (SWCorp)" : getAgency("swcorp").shortName) : council?.name ?? "",
+    agencyId: swcorp ? "swcorp" : council?.id ?? "",
+    domestic: { days: domestic, window: WINDOWS[(h >>> 4) % WINDOWS.length] },
+    recycling: { days: [free[(h >>> 8) % free.length]], window: "08:00-12:00" },
+    bulky: { nth: (((h >>> 12) % 4) + 1) as 1 | 2 | 3 | 4, day: (h >>> 16) % 2 ? "sat" : "sun" },
+    sample: true,
+  };
+}
+
 /** Keep the place for a follow-up report ("Report a missed collection"), unless a case is already under way. */
 function keepPlace(ctx: ToolContext, location: CaseLocation) {
   const cs = ctx.caseState;
@@ -311,26 +342,13 @@ function lookupLocalInfo(input: Input, ctx: ToolContext) {
   if (!loc.area && !loc.city) return { found: false, missing: ["area"], next: "Ask which area or taman they live in." };
 
   const { state, council } = resolveLocation(loc);
-  const schedule = findSchedule(loc, state?.code);
+  let schedule = findSchedule(loc, state?.code);
   if (!schedule) {
     if (!state) return { found: false, missing: ["state"], next: "Ask which state or city this is in, then call lookup_local_info again." };
     if (!loc.area) return { found: false, missing: ["area"], next: "Ask which area or taman they live in." };
-    // Who collects comes from the routing data (states.json / councils.json), never from the model.
-    const collectedBy = state.wasteBy === "swcorp"
-      ? (state.code === "KUL" ? "Alam Flora (SWCorp)" : getAgency("swcorp").shortName)
-      : council?.name;
-    const place = [loc.area, loc.city && loc.city !== loc.area ? loc.city : undefined].filter(Boolean).join(", ");
-    ctx.blocks.push({ type: "info_card", info: { topic: "waste_schedule", area: place, state: state.name, ...(collectedBy ? { collectedBy } : {}) } });
-    keepPlace(ctx, { ...loc, state: loc.state ?? state.name });
-    return {
-      found: false,
-      collectedBy: collectedBy ?? `the local council for ${loc.city ?? loc.area}`,
-      shown: "card with who collects here and a 'Report a missed collection' button (no schedule on it)",
-      next: `No sample schedule for this area. ${demoData} Do not say the card shows the schedule. Then offer to report a missed collection.`,
-    };
+    schedule = generatedSchedule(loc, state, council);
   }
 
-  const councilName = councils.find((c) => c.id === schedule.councilId)?.name;
   const stateName = state?.name ?? schedule.state;
   const { areaAliases: _a, ...shown } = schedule;
   const info: LocalInfo = { topic: "waste_schedule", area: schedule.area, ...(loc.city ? { city: loc.city } : {}), state: stateName, schedule: shown };
@@ -338,12 +356,14 @@ function lookupLocalInfo(input: Input, ctx: ToolContext) {
 
   keepPlace(ctx, { ...loc, area: loc.area ?? schedule.area, state: loc.state ?? stateName });
 
-  const reportTo = schedule.agencyId === "swcorp" ? getAgency("swcorp").shortName : councilName ?? schedule.collector;
+  const councilName = councils.find((c) => c.id === schedule.councilId)?.name;
+  const reportTo = schedule.agencyId === "swcorp" ? getAgency("swcorp").shortName
+    : councilName ?? `the local council for ${loc.city ?? loc.area}`;
   return {
     found: true,
     sample: true,
     area: schedule.area,
-    collector: schedule.collector,
+    collector: schedule.collector || reportTo,
     domesticWaste: `${days(schedule.domestic.days)}, ${schedule.domestic.window}`,
     ...(schedule.recycling ? { recycling: `${days(schedule.recycling.days)}, ${schedule.recycling.window}` } : {}),
     ...(schedule.bulky ? { bulkyWaste: `${ORDINAL[schedule.bulky.nth]} ${DAY_NAME[schedule.bulky.day]} of each month` } : {}),

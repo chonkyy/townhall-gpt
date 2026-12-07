@@ -243,25 +243,25 @@ const TI = {
     days: { mon: "Monday", tue: "Tuesday", wed: "Wednesday", thu: "Thursday", fri: "Friday", sat: "Saturday", sun: "Sunday" },
     note: "Demo sample data, not the official timetable.", report: "Report a missed collection",
     say: "I want to report a missed rubbish collection in {place}.", locale: "en-MY",
-    noSchedule: "No schedule data", noScheduleNote: "No sample schedule for this area yet. Check the collection days with {collector}.", localCouncil: "The local council for {place}" },
+    localCouncil: "The local council for {place}" },
   ms: { title: "Jadual kutipan sampah", sample: "Contoh jadual", domestic: "Sisa domestik", recycling: "Kitar semula", bulky: "Sisa pukal",
     collector: "Dikutip oleh", next: "Kutipan seterusnya", bulkyRule: "{day} {nth} setiap bulan", nth: ["", "pertama", "kedua", "ketiga", "keempat"],
     days: { mon: "Isnin", tue: "Selasa", wed: "Rabu", thu: "Khamis", fri: "Jumaat", sat: "Sabtu", sun: "Ahad" },
     note: "Data contoh demo, bukan jadual rasmi.", report: "Laporkan sampah tak dikutip",
     say: "Saya nak laporkan sampah tak dikutip di {place}.", locale: "ms-MY",
-    noSchedule: "Tiada data jadual", noScheduleNote: "Belum ada contoh jadual untuk kawasan ini. Semak hari kutipan dengan {collector}.", localCouncil: "Pihak berkuasa tempatan {place}" },
+    localCouncil: "Pihak berkuasa tempatan {place}" },
   zh: { title: "垃圾收集时间", sample: "示例时间表", domestic: "生活垃圾", recycling: "回收", bulky: "大型废物",
     collector: "收集单位", next: "下次收集", bulkyRule: "每月第{nth}个{day}", nth: ["", "一", "二", "三", "四"],
     days: { mon: "星期一", tue: "星期二", wed: "星期三", thu: "星期四", fri: "星期五", sat: "星期六", sun: "星期日" },
     note: "演示用示例数据，并非官方时间表。", report: "投诉垃圾未收集",
     say: "我想投诉{place}的垃圾没有被收集。", locale: "zh-CN",
-    noSchedule: "暂无时间表", noScheduleNote: "此地区暂无示例时间表。请向{collector}查询收集日期。", localCouncil: "{place}地方政府" },
+    localCouncil: "{place}地方政府" },
   ta: { title: "குப்பை சேகரிப்பு அட்டவணை", sample: "மாதிரி அட்டவணை", domestic: "வீட்டுக் குப்பை", recycling: "மறுசுழற்சி", bulky: "பெரிய கழிவுகள்",
     collector: "சேகரிப்பவர்", next: "அடுத்த சேகரிப்பு", bulkyRule: "ஒவ்வொரு மாதமும் {nth} {day}", nth: ["", "முதல்", "இரண்டாவது", "மூன்றாவது", "நான்காவது"],
     days: { mon: "திங்கள்", tue: "செவ்வாய்", wed: "புதன்", thu: "வியாழன்", fri: "வெள்ளி", sat: "சனி", sun: "ஞாயிறு" },
     note: "டெமோ மாதிரித் தரவு, அதிகாரப்பூர்வ அட்டவணை அல்ல.", report: "சேகரிக்கப்படாத குப்பையைப் புகாரளி",
     say: "{place} இல் குப்பை சேகரிக்கப்படவில்லை என்று புகார் செய்ய விரும்புகிறேன்.", locale: "ta-MY",
-    noSchedule: "அட்டவணைத் தரவு இல்லை", noScheduleNote: "இந்தப் பகுதிக்கு இன்னும் மாதிரி அட்டவணை இல்லை. சேகரிப்பு நாட்களை {collector} இடம் சரிபார்க்கவும்.", localCouncil: "{place} உள்ளாட்சி மன்றம்" },
+    localCouncil: "{place} உள்ளாட்சி மன்றம்" },
 } satisfies Record<Lang, unknown>;
 
 /** Next collection day in Malaysian time (today only if the window hasn't ended). Shown as a date so restored chats stay correct. */
@@ -285,17 +285,6 @@ export function infoCard(info: LocalInfo, lang?: string): string {
   const place = info.area.includes(info.state) || /,/.test(info.area) ? info.area : `${info.area}, ${info.state}`;
   const row = (k: string, v: string) => (v ? `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>` : "");
   const report = `<button type="button" class="btn primary" data-say="${esc(fill(t.say, { place }))}">${esc(t.report)}</button>`;
-  if (!sc) {
-    // No sample data for this area: only who collects (from the routing data) and the report button
-    const collector = info.collectedBy ?? fill(t.localCouncil, { place: info.area });
-    return `<div class="card info-card">
-    <div class="row agency-head"><h3>${esc(t.title)}</h3></div>
-    <div class="badges"><span class="pill">${esc(t.noSchedule)}</span><span class="pill">${esc(place)}</span></div>
-    <dl class="kv">${row(t.collector, collector)}</dl>
-    <p class="dim small">${esc(fill(t.noScheduleNote, { collector }))}</p>
-    ${report}
-  </div>`;
-  }
   const next = nextCollection(sc.domestic.days, sc.domestic.window);
   const nextText = next ? next.toLocaleDateString(t.locale, { weekday: "long", day: "numeric", month: "short", timeZone: "UTC" }) : "";
   return `<div class="card info-card">
@@ -306,7 +295,7 @@ export function infoCard(info: LocalInfo, lang?: string): string {
       ${row(t.next, nextText)}
       ${sc.recycling ? row(t.recycling, `${dayList(sc.recycling.days)}, ${sc.recycling.window}`) : ""}
       ${sc.bulky ? row(t.bulky, fill(t.bulkyRule, { nth: t.nth[sc.bulky.nth], day: t.days[sc.bulky.day] })) : ""}
-      ${row(t.collector, sc.collector)}
+      ${row(t.collector, sc.collector || fill(t.localCouncil, { place: info.area }))}
     </dl>
     <p class="dim small">${esc(t.note)}</p>
     ${report}

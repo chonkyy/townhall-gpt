@@ -177,35 +177,43 @@ describe("lookup_local_info", () => {
     expect(b?.info.schedule?.id).toBe(id);
   });
 
-  it("an area without sample data gets demo data plus a card with only who collects and the report button", () => {
+  it("an area without curated data gets a made-up, stable sample schedule in the same card", () => {
     type Info = Extract<UIBlock, { type: "info_card" }>["info"];
     const card = (c: ToolContext) => (c.blocks[0] as Extract<UIBlock, { type: "info_card" }>).info as Info;
+    const sibuInput = { topic: "waste_schedule", lang: "ms", area: "Taman Desa Jaya", city: "Sibu", state: "Sarawak" };
 
     const sibu = ctx();
-    const r = runTool("lookup_local_info", { topic: "waste_schedule", lang: "ms", area: "Taman Desa Jaya", city: "Sibu", state: "Sarawak" }, sibu);
-    expect(r.result.found).toBe(false);
-    expect(String(r.result.next)).toContain("(demo data)");
-    expect(card(sibu)).toEqual({ topic: "waste_schedule", area: "Taman Desa Jaya, Sibu", state: "Sarawak", collectedBy: expect.stringMatching(/Sibu/) });
+    const r = runTool("lookup_local_info", sibuInput, sibu);
+    expect(r.result.found).toBe(true);
+    const sc = card(sibu).schedule;
+    expect(sc.sample).toBe(true);
+    expect(sc.area).toBe("Taman Desa Jaya, Sibu");
+    expect(sc.collector).toMatch(/Sibu/);
+    expect(sc.domestic.days.length).toBeGreaterThanOrEqual(2);
+    expect(sc.recycling!.days.some((d) => sc.domestic.days.includes(d))).toBe(false);
     expect(sibu.caseState.location).toMatchObject({ area: "Taman Desa Jaya", city: "Sibu", state: "Sarawak" });
-    // The missed-collection report then routes to the same council
-    runTool("update_case", { category: "rubbish_dumping" }, sibu);
-    expect(sibu.caseState.routing?.primary.name).toBe(card(sibu).collectedBy);
+    // Same area, same schedule
+    const again = ctx();
+    runTool("lookup_local_info", sibuInput, again);
+    expect(card(again).schedule).toEqual(sc);
+    // The missed-collection report routes to the collector on the card
+    runTool("update_case", { lang: "ms", category: "rubbish_dumping" }, sibu);
+    expect(sibu.caseState.routing?.primary.name).toBe(sc.collector);
 
     const jb = ctx();
-    expect(runTool("lookup_local_info", { topic: "waste_schedule", lang: "en", area: "Taman Molek", state: "Johor" }, jb).result.collectedBy).toBe("SWCorp");
-    expect(card(jb).schedule).toBeUndefined();
-    expect(card(jb).collectedBy).toBe("SWCorp");
+    expect(runTool("lookup_local_info", { topic: "waste_schedule", lang: "en", area: "Taman Molek", state: "Johor" }, jb).result.missedCollectionsGoTo).toBe("SWCorp");
+    expect(card(jb).schedule.collector).toBe("SWCorp");
 
-    // Another area in a demo city does not borrow the city's schedule
+    // Another area in a demo city does not borrow the city's curated schedule
     const gt = ctx();
-    expect(runTool("lookup_local_info", { topic: "waste_schedule", lang: "en", area: "Taman Lain", city: "George Town", state: "Penang" }, gt).result.found).toBe(false);
-    expect(card(gt).schedule).toBeUndefined();
+    runTool("lookup_local_info", { topic: "waste_schedule", lang: "en", area: "Taman Lain", city: "George Town", state: "Penang" }, gt);
+    expect(card(gt).schedule.id).toMatch(/^generated-/);
 
-    // Unknown town: the card falls back to "the local council" (no collectedBy), the model gets a name
+    // Unknown town: empty collector (the card says "the local council" in the user's language), the model gets a name
     const unknown = ctx();
     const u = runTool("lookup_local_info", { topic: "waste_schedule", lang: "en", area: "Kampung Xyz", state: "Terengganu" }, unknown);
-    expect(card(unknown).collectedBy).toBeUndefined();
-    expect(u.result.collectedBy).toContain("Kampung Xyz");
+    expect(card(unknown).schedule.collector).toBe("");
+    expect(u.result.collector).toContain("Kampung Xyz");
   });
 
   it("missing details or topic other: no card", () => {
