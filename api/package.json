@@ -3,7 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "tsx watch src/local.ts",
+    "dev": "AWS_PROFILE=${AWS_PROFILE:-thgpt} tsx watch src/local.ts",
     "test": "vitest run",
     "typecheck": "tsc -p ."
   },

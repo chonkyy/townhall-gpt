@@ -1,7 +1,7 @@
 // Deterministic routing (design.md §5): the model collects the details, this code picks the agency.
 // Pure function, no AWS calls. Contacts come only from api/src/data/*.json.
 import type { AgencyRef, CaseLocation, CaseState, Council, RoutingResult, StateInfo } from "../shared/types.js";
-import { councils, deliveryFor, getAgency, officeFor, states } from "../data/index.js";
+import { councils, deliveryFor, getAgency, getDirEntry, officeFor, states } from "../data/index.js";
 
 export type MissingField = "category" | "state" | "city" | "roadType";
 export type RouteOutcome = RoutingResult | { missing: MissingField[] };
@@ -101,6 +101,25 @@ const councilRef = (c: Council): AgencyRef => {
   const delivery = deliveryFor(c.dirId);
   return { id: c.id, name: c.name, level: "local", contacts: c.contacts, ...(c.website ? { website: c.website } : {}), ...(delivery ? { delivery } : {}), ...officeFor(c.dirId) };
 };
+// SWCorp has no national directory row, so its card took no logo or map. Melaka and Perlis rows list a
+// full office address, so they give the map. Elsewhere the map searches "SWCorp <state capital>":
+// the long official name plus the state finds nothing on Google Maps (blank embed), the city does.
+const SWCORP_OFFICE: Record<string, string> = { MLK: "MLK-026", PLS: "PLS-023" };
+const SWCORP_CITY: Record<string, string> = { JHR: "Johor Bahru", KDH: "Alor Setar", PHG: "Kuantan", NSN: "Seremban", KUL: "Kuala Lumpur", PJY: "Putrajaya" };
+const SWCORP_LOGO = "https://www.google.com/s2/favicons?sz=128&domain=www.swcorp.gov.my";
+export const swcorpRef = (state?: StateInfo): AgencyRef => {
+  const ref: AgencyRef = { ...agencyRef("swcorp"), logoUrl: SWCORP_LOGO };
+  const e = state ? getDirEntry(SWCORP_OFFICE[state.code] ?? "") : undefined;
+  if (e) return { ...ref, ...officeFor(e.id) };
+  const q = encodeURIComponent(`SWCorp ${(state && SWCORP_CITY[state.code]) ?? state?.name ?? "Malaysia"}`);
+  return { ...ref, mapsUrl: `https://www.google.com/maps/search/?api=1&query=${q}`, mapsEmbedUrl: `https://maps.google.com/maps?q=${q}&output=embed` };
+};
+/** Who takes a missed-collection report for a schedule: SWCorp's state office or the council. */
+export const collectorRef = (agencyId: string, state?: StateInfo): AgencyRef | undefined => {
+  if (agencyId === "swcorp") return swcorpRef(state);
+  const c = councils.find((x) => x.id === agencyId);
+  return c ? councilRef(c) : undefined;
+};
 const isVerified = (ref: AgencyRef): boolean => {
   if (!ref.id) return false;
   const c = councils.find((x) => x.id === ref.id);
@@ -163,7 +182,7 @@ export function route(cs: CaseState): RouteOutcome {
       if (!state) return { missing: ["state"] };
       if (state.wasteBy === "swcorp") {
         const note = state.code === "KUL" ? " (collected by its contractor Alam Flora)" : "";
-        return result(agencyRef("swcorp"), `Rubbish in ${state.name} is managed by SWCorp${note}`);
+        return result(swcorpRef(state), `Rubbish in ${state.name} is managed by SWCorp${note}`);
       }
       return viaCouncil(`Rubbish (${state.name} councils collect their own)`);
     }

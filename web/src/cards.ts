@@ -12,6 +12,7 @@ const fill = (tpl: string, vars: Record<string, string>) => tpl.replace(/\{(\w+)
 // ---------- Card strings (EN / BM / 中文 / தமிழ்) ----------
 const T = {
   en: {
+    kHotline: "Hotline", kPhone: "Phone", kWhatsApp: "WhatsApp", kEmail: "Email", kWeb: "Website", kApp: "App",
     deliveredVia: "Delivered via", trackedIn: "tracked in {hub}",
     chEmail: "Email to agency", chPortal: "Agency's online portal (you send it)", chApp: "Agency's app (you send it)",
     chAppHotline: "Agency's app or hotline (you send it)", chWhatsApp: "WhatsApp (you send it)", chPhone: "Phone call (you make it)",
@@ -33,6 +34,7 @@ const T = {
     typeYes: "Tap Submit, or type \"yes\".", replaced: "Replaced by a newer summary below.", editHint: "Tell me what to change in the box below.", allDetails: "All details", demo: "Demo", officeLocation: "Office location", openMap: "Open in Google Maps", demoMapNote: "Location from public listings (demo).",
   },
   ms: {
+    kHotline: "Talian", kPhone: "Telefon", kWhatsApp: "WhatsApp", kEmail: "E-mel", kWeb: "Laman web", kApp: "Aplikasi",
     deliveredVia: "Dihantar melalui", trackedIn: "dijejak dalam {hub}",
     chEmail: "E-mel kepada agensi", chPortal: "Portal dalam talian agensi (anda hantar sendiri)", chApp: "Aplikasi agensi (anda hantar sendiri)",
     chAppHotline: "Aplikasi atau talian agensi (anda hantar sendiri)", chWhatsApp: "WhatsApp (anda hantar sendiri)", chPhone: "Panggilan telefon (anda buat sendiri)",
@@ -54,6 +56,7 @@ const T = {
     typeYes: "Tekan Hantar, atau taip \"ya\".", replaced: "Diganti oleh ringkasan baharu di bawah.", editHint: "Beritahu saya apa yang perlu diubah di kotak bawah.", allDetails: "Semua butiran", demo: "Demo", officeLocation: "Lokasi pejabat", openMap: "Buka di Google Maps", demoMapNote: "Lokasi daripada senarai awam (demo).",
   },
   zh: {
+    kHotline: "热线", kPhone: "电话", kWhatsApp: "WhatsApp", kEmail: "电邮", kWeb: "网站", kApp: "应用程序",
     deliveredVia: "提交方式", trackedIn: "通过 {hub} 追踪",
     chEmail: "电邮至机构", chPortal: "机构网上平台（由您提交）", chApp: "机构应用程序（由您提交）",
     chAppHotline: "机构应用程序或热线（由您提交）", chWhatsApp: "WhatsApp（由您发送）", chPhone: "电话（由您拨打）",
@@ -75,6 +78,7 @@ const T = {
     typeYes: "点击提交，或输入“是”。", replaced: "已被下方较新的摘要取代。", editHint: "请在下方输入框告诉我需要修改的内容。", allDetails: "全部详情", demo: "演示", officeLocation: "办公地点", openMap: "在 Google 地图中打开", demoMapNote: "位置来自公开资料（演示）。",
   },
   ta: {
+    kHotline: "ஹாட்லைன்", kPhone: "தொலைபேசி", kWhatsApp: "WhatsApp", kEmail: "மின்னஞ்சல்", kWeb: "இணையதளம்", kApp: "செயலி",
     deliveredVia: "அனுப்பும் வழி", trackedIn: "{hub} இல் கண்காணிக்கப்படும்",
     chEmail: "நிறுவனத்துக்கு மின்னஞ்சல்", chPortal: "நிறுவனத்தின் இணைய தளம் (நீங்களே அனுப்புவீர்கள்)", chApp: "நிறுவனத்தின் செயலி (நீங்களே அனுப்புவீர்கள்)",
     chAppHotline: "நிறுவனத்தின் செயலி அல்லது ஹாட்லைன் (நீங்களே அனுப்புவீர்கள்)", chWhatsApp: "WhatsApp (நீங்களே அனுப்புவீர்கள்)", chPhone: "தொலைபேசி அழைப்பு (நீங்களே அழைப்பீர்கள்)",
@@ -119,26 +123,73 @@ function contactHref(c: Contact): string | null {
     default: return null;
   }
 }
-const KIND_LABEL: Record<Contact["kind"], string> = { phone: "Phone", whatsapp: "WhatsApp", email: "Email", web: "Website", app: "App" };
+// Inline SVG icons: self-contained, so they survive the innerHTML save/restore of chats. Stroke = currentColor.
+const svg = (d: string, cls = "ic") =>
+  `<svg class="${cls}" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
+export const ICON = {
+  phone: svg('<path d="M6.6 3.5h2.6l1.4 4-2 1.4a12 12 0 0 0 6.5 6.5l1.4-2 4 1.4v2.6a2 2 0 0 1-2.2 2A16.5 16.5 0 0 1 4.6 5.7a2 2 0 0 1 2-2.2z"/>'),
+  whatsapp: svg('<path d="M4.5 19.5l1.2-3.6A8 8 0 1 1 8.6 18.6z"/><path d="M9.3 8.6c0 3 2.6 6 5.9 6.1l.9-1.4-1.6-.9-.9.8a4.6 4.6 0 0 1-2.4-2.4l.8-.9-.9-1.6z" stroke-width="1.3"/>'),
+  web: svg('<circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c2.4 2.3 3.6 5.1 3.6 8.5s-1.2 6.2-3.6 8.5c-2.4-2.3-3.6-5.1-3.6-8.5s1.2-6.2 3.6-8.5z"/>'),
+  email: svg('<rect x="3.5" y="5.5" width="17" height="13" rx="2.5"/><path d="M4 7l8 6 8-6"/>'),
+  app: svg('<rect x="7" y="3" width="10" height="18" rx="2.5"/><path d="M11 17.5h2"/>'),
+  pin: svg('<path d="M12 21s7-6.2 7-11.5a7 7 0 0 0-14 0C5 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/>'),
+  ext: svg('<path d="M14 4.5h5.5V10M19.5 4.5L11 13M17 14v4.5a1 1 0 0 1-1 1H5.5a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1H10"/>', "ic ext"),
+  check: svg('<path d="M5.5 12.5l4 4 9-9" stroke-width="2.2"/>', "ic chk"),
+  copy: svg('<rect x="8.5" y="8.5" width="11" height="11" rx="2"/><path d="M15.5 8.5V6a1.5 1.5 0 0 0-1.5-1.5H6A1.5 1.5 0 0 0 4.5 6v8A1.5 1.5 0 0 0 6 15.5h2.5"/>'),
+  alert: svg('<circle cx="12" cy="12" r="8.5"/><path d="M12 7.8v5M12 16.2v.01" stroke-width="2.2"/>'),
+  calendar: svg('<rect x="3.5" y="5" width="17" height="15" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/>'),
+};
+/** Red "Demo: this is not sent to a real agency" pill. */
+const disclaimer = (text: string) => `<div><span class="disclaimer-pill" role="note">${ICON.alert}${esc(text)}</span></div>`;
+type ContactIcon = "phone" | "whatsapp" | "web" | "email" | "app";
+const contactKind = (c: Contact): { icon: ContactIcon; label: keyof Strings; tone: string } =>
+  isHotline(c) ? { icon: "phone", label: "kHotline", tone: "hotline" }
+  : c.kind === "phone" ? { icon: "phone", label: "kPhone", tone: "phone" }
+  : c.kind === "whatsapp" ? { icon: "whatsapp", label: "kWhatsApp", tone: "whatsapp" }
+  : c.kind === "email" ? { icon: "email", label: "kEmail", tone: "email" }
+  : c.kind === "web" ? { icon: "web", label: "kWeb", tone: "web" }
+  : { icon: "app", label: "kApp", tone: "app" };
+const shortValue = (c: Contact) => c.kind === "web" ? c.value.replace(/^https?:\/\//i, "").replace(/^www\./i, "").replace(/\/$/, "") : c.value;
 
-function contactChip(c: Contact): string {
+/** One contact as a tile: icon, what it is (Hotline, WhatsApp, Website, Email) and the number or address. */
+function contactTile(c: Contact, s: Strings): string {
   const href = contactHref(c);
-  const label = c.label || KIND_LABEL[c.kind];
-  const inner = `<span class="ck">${esc(label)}</span>${esc(c.value)}`;
+  const k = contactKind(c);
+  const title = c.label && c.label !== s[k.label] ? ` title="${esc(c.label)}"` : "";
+  const inner = `<span class="ct-ic">${ICON[k.icon]}</span><span class="ct-txt"><span class="ct-label">${esc(s[k.label])}</span><span class="ct-val">${esc(shortValue(c))}</span></span>`;
   const ext = c.kind === "web" || c.kind === "whatsapp" ? ' target="_blank" rel="noopener noreferrer"' : "";
-  return href ? `<a class="chip contact" href="${esc(href)}"${ext}>${inner}</a>` : `<span class="chip contact">${inner}</span>`;
+  return href ? `<a class="contact-tile tone-${k.tone}" href="${esc(href)}"${ext}${title}>${inner}</a>` : `<span class="contact-tile tone-${k.tone}"${title}>${inner}</span>`;
+}
+/** Icon-only contact button (secondary agencies), labelled for screen readers and on hover. */
+function contactIconBtn(c: Contact, s: Strings): string {
+  const href = contactHref(c);
+  if (!href) return "";
+  const k = contactKind(c);
+  const ext = c.kind === "web" || c.kind === "whatsapp" ? ' target="_blank" rel="noopener noreferrer"' : "";
+  const label = `${s[k.label]}: ${shortValue(c)}`;
+  return `<a class="icon-act tone-${k.tone}" href="${esc(href)}"${ext} title="${esc(label)}" aria-label="${esc(label)}">${ICON[k.icon]}</a>`;
 }
 
-function contactList(a: AgencyRef, s: Strings, visible = 3): string {
+/** The agency's contacts, one tile per channel first (hotline, WhatsApp, website, email); the rest behind "More contacts". */
+function contactsOf(a: AgencyRef): Contact[] {
   const cs = orderContacts(a.contacts ?? []);
   if (a.website && !cs.some((c) => c.kind === "web")) cs.push({ kind: "web", value: a.website });
+  return cs;
+}
+function contactList(a: AgencyRef, s: Strings, visible = 4): string {
+  const cs = contactsOf(a);
   if (!cs.length) return "";
-  const shown = cs.slice(0, visible).map(contactChip).join("");
-  const rest = cs.slice(visible).map(contactChip).join("");
-  return `<div class="chips inline contacts">${shown}${rest ? `<span class="more-contacts" hidden>${rest}</span><button type="button" class="chip more" data-more="1" data-less="${esc(s.less)}" data-more-label="${esc(s.more)}" aria-expanded="false">${esc(s.more)} (${cs.length - visible})</button>` : ""}</div>`;
+  // The first contact of each kind leads (so a second phone number never hides the website or email)
+  const seen = new Set<string>();
+  const lead: Contact[] = [], rest: Contact[] = [];
+  for (const c of cs) { const k = contactKind(c).label; (seen.has(k) || lead.length >= visible ? rest : lead).push(c); seen.add(k); }
+  const more = rest.length
+    ? `<button type="button" class="text-btn more" data-more="1" data-less="${esc(s.less)}" data-more-label="${esc(s.more)}" aria-expanded="false">${esc(s.more)} (${rest.length})</button>` : "";
+  return `<div class="contacts"><div class="contact-grid">${lead.map((c) => contactTile(c, s)).join("")}${rest.length ? `<span class="more-contacts" hidden>${rest.map((c) => contactTile(c, s)).join("")}</span>` : ""}</div>${more}</div>`;
 }
 
-const levelPill = (l: Level, s: Strings) => `<span class="pill level-${esc(l)}">${esc(s[l] ?? l)}</span>`;
+/** "Federal agency · ✓ Verified": plain text meta line under the agency name (no pills). */
+const levelText = (l: Level, s: Strings) => `<span class="lvl level-${esc(l)}">${esc(s[l] ?? l)}</span>`;
 
 // ---------- Delivery channels (data/agency-directory.csv) ----------
 const CHANNEL_KEY: Record<DeliveryChannel, keyof Strings> = {
@@ -157,7 +208,7 @@ function deliveredVia(a: AgencyRef, s: Strings): string {
   const d = a.delivery;
   if (!d) return "";
   const hub = d.hub !== "None" && d.hub !== "Own system" ? ` · ${fill(s.trackedIn, { hub: d.hub })}` : "";
-  return `<p class="delivered-via small"><span class="dim">${esc(s.deliveredVia)}:</span> ${esc(channelText(d, s))}${esc(hub)}</p>`;
+  return `<p class="delivered-via small dim">${esc(s.deliveredVia)}: ${esc(channelText(d, s))}${esc(hub)}</p>`;
 }
 /** Emergency and handoff-only channels: a call/official-channel block instead of Submit. */
 function blockedChannel(a: AgencyRef, s: Strings): string {
@@ -181,18 +232,22 @@ const agencyLogo = (a: AgencyRef, small = false) => a.logoUrl
   ? `<img class="agency-logo${small ? " sm" : ""}" src="${esc(a.logoUrl)}" alt="" loading="lazy" referrerpolicy="no-referrer">`
   : `<span class="agency-initials${small ? " sm" : ""}" aria-hidden="true">${esc(initials(a.name))}</span>`;
 const mapLink = (a: AgencyRef, s: Strings) => a.mapsUrl
-  ? `<a class="btn map-link" href="${esc(a.mapsUrl)}" target="_blank" rel="noopener noreferrer">${esc(s.openMap)}</a>` : "";
-/** Office address, embedded map (only when the listing had a full address) and a Google Maps link. */
+  ? `<a class="text-btn map-link" href="${esc(a.mapsUrl)}" target="_blank" rel="noopener noreferrer">${esc(s.openMap)}${ICON.ext}</a>` : "";
+/** Embedded map (when there is one), then the address and an "Open in Google Maps" link under it. */
 function officeMap(a: AgencyRef, s: Strings): string {
   if (!a.mapsUrl && !a.officeAddress) return "";
   const embed = a.mapsEmbedUrl
     ? `<iframe class="agency-map" src="${esc(a.mapsEmbedUrl)}" title="${esc(`${s.officeLocation}: ${a.name}`)}" loading="lazy" referrerpolicy="no-referrer-when-downgrade" allowfullscreen></iframe>` : "";
   return `<div class="agency-office">
-    <div class="dim small">${esc(s.officeLocation)}</div>
-    ${a.officeAddress ? `<p class="office-address small">${esc(a.officeAddress)}</p>` : ""}
     ${embed}
-    <div class="office-actions">${mapLink(a, s)}<span class="dim small">${esc(s.demoMapNote)}</span></div>
+    <div class="office-row"><span class="ct-ic">${ICON.pin}</span>
+      <div class="office-txt"><div class="office-address">${esc(a.officeAddress || s.officeLocation)}</div>${mapLink(a, s)}</div>
+    </div>
   </div>`;
+}
+/** Logo, name and a one-line meta ("Federal agency · Verified"). */
+function agencyHeader(a: AgencyRef, s: Strings, meta: string): string {
+  return `<div class="agency-head">${agencyLogo(a)}<div class="agency-title"><h3>${esc(a.name)}</h3><div class="agency-meta">${meta}</div></div></div>`;
 }
 
 // ---------- Cards ----------
@@ -210,24 +265,27 @@ export function emergencyBanner(b: Extract<UIBlock, { type: "emergency" }>, lang
 export function agencyCard(r: RoutingResult, lang?: string): string {
   const s = strings(lang);
   const p = r.primary;
-  const badge = r.confidence === "verified"
-    ? `<span class="pill done">${esc(s.verified)}</span>`
-    : `<span class="pill wait">${esc(s.suggested)}</span>`;
+  const trust = r.notSubmittable ? ""
+    : r.confidence === "verified" ? `<span class="trust ok">${ICON.check}${esc(s.verified)}</span>`
+    : `<span class="sep">·</span><span class="trust">${esc(s.suggested)}</span>`;
+  const blocked = !r.notSubmittable && isBlockedChannel(p.delivery);
   const primaryContacts = contactList(p, s);
   // Reasons read "Damage on a town road in SS2 → <agency name>": the name is already the heading
   const reason = (r.reason ?? "").replace(/\s*→\s*(.+)$/, (m, to: string) => (p.name.includes(to.trim()) ? "" : m));
-  const secondary = (r.secondary ?? []).map((a) =>
-    `<div class="agency-sec"><div class="row">${agencyLogo(a, true)}<strong>${esc(a.name)}</strong>${levelPill(a.level, s)}</div>${contactList(a, s, 2)}${a.mapsUrl ? `<div class="office-actions">${mapLink(a, s)}</div>` : ""}</div>`).join("");
+  const secondary = (r.secondary ?? []).map((a) => {
+    const acts = contactsOf(a).slice(0, 4).map((c) => contactIconBtn(c, s)).join("")
+      + (a.mapsUrl ? `<a class="icon-act" href="${esc(a.mapsUrl)}" target="_blank" rel="noopener noreferrer" title="${esc(s.openMap)}" aria-label="${esc(s.openMap)}">${ICON.pin}</a>` : "");
+    return `<div class="agency-sec">${agencyLogo(a, true)}<div class="sec-txt"><strong>${esc(a.name)}</strong><span class="dim small">${esc(s[a.level] ?? a.level)}</span></div>${acts ? `<div class="sec-acts">${acts}</div>` : ""}</div>`;
+  }).join("");
   return `<div class="card agency-card${r.notSubmittable ? " not-applicable" : ""}">
     ${r.notSubmittable ? `<p class="na-note">${esc(s.notApplicable)}</p>` : ""}
-    <div class="row agency-head">${agencyLogo(p)}<h3>${esc(p.name)}</h3></div>
-    <div class="badges">${levelPill(p.level, s)}${r.notSubmittable ? "" : badge}</div>
-    ${reason ? `<p class="agency-reason"><span class="dim">${esc(s.why)}:</span> ${esc(reason)}</p>` : ""}
-    ${r.notSubmittable ? "" : deliveredVia(p, s)}
-    ${!r.notSubmittable && isBlockedChannel(p.delivery) ? blockedChannel(p, s) : ""}
-    ${primaryContacts || (r.notSubmittable || isBlockedChannel(p.delivery) ? "" : `<p class="dim small">${esc(s.noContacts)}</p>`)}
+    ${agencyHeader(p, s, levelText(p.level, s) + trust)}
+    ${reason ? `<p class="agency-reason">${esc(reason)}</p>` : ""}
+    ${blocked ? blockedChannel(p, s) : ""}
+    ${primaryContacts || (r.notSubmittable || blocked ? "" : `<p class="dim small">${esc(s.noContacts)}</p>`)}
     ${officeMap(p, s)}
-    ${secondary ? `<div class="agency-also"><div class="dim small">${esc(s.also)}</div>${secondary}</div>` : ""}
+    ${r.notSubmittable ? "" : deliveredVia(p, s)}
+    ${secondary ? `<div class="agency-also"><div class="section-label">${esc(s.also)}</div>${secondary}</div>` : ""}
   </div>`;
 }
 
@@ -278,24 +336,28 @@ export function confirmCard(b: Extract<UIBlock, { type: "confirm_card" }>, cs: C
 const WEEK: Weekday[] = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"];
 const TI = {
   en: { title: "Rubbish collection", sample: "Sample schedule", domestic: "Household waste", recycling: "Recycling", bulky: "Bulky waste",
+    sd: { mon: "Mon", tue: "Tue", wed: "Wed", thu: "Thu", fri: "Fri", sat: "Sat", sun: "Sun" },
     collector: "Collected by", next: "Next collection", bulkyRule: "{nth} {day} of each month", nth: ["", "First", "Second", "Third", "Fourth"],
     days: { mon: "Monday", tue: "Tuesday", wed: "Wednesday", thu: "Thursday", fri: "Friday", sat: "Saturday", sun: "Sunday" },
     note: "Demo sample data, not the official timetable.", report: "Report a missed collection",
     say: "I want to report a missed rubbish collection in {place}.", locale: "en-MY",
     localCouncil: "The local council for {place}" },
   ms: { title: "Jadual kutipan sampah", sample: "Contoh jadual", domestic: "Sisa domestik", recycling: "Kitar semula", bulky: "Sisa pukal",
+    sd: { mon: "Isn", tue: "Sel", wed: "Rab", thu: "Kha", fri: "Jum", sat: "Sab", sun: "Ahd" },
     collector: "Dikutip oleh", next: "Kutipan seterusnya", bulkyRule: "{day} {nth} setiap bulan", nth: ["", "pertama", "kedua", "ketiga", "keempat"],
     days: { mon: "Isnin", tue: "Selasa", wed: "Rabu", thu: "Khamis", fri: "Jumaat", sat: "Sabtu", sun: "Ahad" },
     note: "Data contoh demo, bukan jadual rasmi.", report: "Laporkan sampah tak dikutip",
     say: "Saya nak laporkan sampah tak dikutip di {place}.", locale: "ms-MY",
     localCouncil: "Pihak berkuasa tempatan {place}" },
   zh: { title: "垃圾收集时间", sample: "示例时间表", domestic: "生活垃圾", recycling: "回收", bulky: "大型废物",
+    sd: { mon: "一", tue: "二", wed: "三", thu: "四", fri: "五", sat: "六", sun: "日" },
     collector: "收集单位", next: "下次收集", bulkyRule: "每月第{nth}个{day}", nth: ["", "一", "二", "三", "四"],
     days: { mon: "星期一", tue: "星期二", wed: "星期三", thu: "星期四", fri: "星期五", sat: "星期六", sun: "星期日" },
     note: "演示用示例数据，并非官方时间表。", report: "投诉垃圾未收集",
     say: "我想投诉{place}的垃圾没有被收集。", locale: "zh-CN",
     localCouncil: "{place}地方政府" },
   ta: { title: "குப்பை சேகரிப்பு அட்டவணை", sample: "மாதிரி அட்டவணை", domestic: "வீட்டுக் குப்பை", recycling: "மறுசுழற்சி", bulky: "பெரிய கழிவுகள்",
+    sd: { mon: "திங்", tue: "செவ்", wed: "புத", thu: "வியா", fri: "வெள்", sat: "சனி", sun: "ஞாயி" },
     collector: "சேகரிப்பவர்", next: "அடுத்த சேகரிப்பு", bulkyRule: "ஒவ்வொரு மாதமும் {nth} {day}", nth: ["", "முதல்", "இரண்டாவது", "மூன்றாவது", "நான்காவது"],
     days: { mon: "திங்கள்", tue: "செவ்வாய்", wed: "புதன்", thu: "வியாழன்", fri: "வெள்ளி", sat: "சனி", sun: "ஞாயிறு" },
     note: "டெமோ மாதிரித் தரவு, அதிகாரப்பூர்வ அட்டவணை அல்ல.", report: "சேகரிக்கப்படாத குப்பையைப் புகாரளி",
@@ -317,27 +379,45 @@ export function nextCollection(days: Weekday[], window: string, now = new Date()
   return undefined;
 }
 
+const MON_FIRST: Weekday[] = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"];
+
 export function infoCard(info: LocalInfo, lang?: string): string {
   const t = TI[(lang as Lang) in TI ? (lang as Lang) : "en"];
+  const s = strings(lang);
   const sc = info.schedule;
   const dayList = (d: Weekday[]) => d.map((x) => t.days[x]).join(", ");
   const place = info.area.includes(info.state) || /,/.test(info.area) ? info.area : `${info.area}, ${info.state}`;
-  const row = (k: string, v: string) => (v ? `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>` : "");
-  const report = `<button type="button" class="btn primary" data-say="${esc(fill(t.say, { place }))}">${esc(t.report)}</button>`;
   const next = nextCollection(sc.domestic.days, sc.domestic.window);
   const nextText = next ? next.toLocaleDateString(t.locale, { weekday: "long", day: "numeric", month: "short", timeZone: "UTC" }) : "";
+  const nextDay = next ? WEEK[next.getUTCDay()] : undefined;
+  // Week strip: household days filled, recycling days outlined, the next collection marked
+  const strip = MON_FIRST.map((d) => {
+    const cls = [sc.domestic.days.includes(d) ? "dom" : "", sc.recycling?.days.includes(d) ? "rec" : "", d === nextDay ? "next" : ""].filter(Boolean).join(" ");
+    return `<span class="wd ${cls}" title="${esc(t.days[d])}">${esc(t.sd[d])}</span>`;
+  }).join("");
+  const row = (key: string, label: string, value: string) =>
+    value ? `<div class="sched-row"><span class="key ${key}" aria-hidden="true"></span><span class="sched-label">${esc(label)}</span><span class="sched-val">${esc(value)}</span></div>` : "";
+  const collectorName = sc.collector || fill(t.localCouncil, { place: info.area });
+  const ag = info.collectorAgency;
+  const collector = ag
+    ? `<div class="collector"><div class="section-label">${esc(t.collector)}</div>
+        ${agencyHeader(ag, s, levelText(ag.level, s) + (sc.collector && !ag.name.includes(sc.collector) ? `<span class="sep">·</span>${esc(sc.collector)}` : ""))}
+        ${contactList(ag, s)}
+        ${officeMap(ag, s)}
+      </div>`
+    : `<div class="collector"><div class="section-label">${esc(t.collector)}</div><p class="collector-name">${esc(collectorName)}</p></div>`;
   return `<div class="card info-card">
-    <div class="row agency-head"><h3>${esc(t.title)}</h3></div>
-    <div class="badges"><span class="pill wait">${esc(t.sample)}</span><span class="pill">${esc(place)}</span></div>
-    <dl class="kv">
-      ${row(t.domestic, `${dayList(sc.domestic.days)}, ${sc.domestic.window}`)}
-      ${row(t.next, nextText)}
-      ${sc.recycling ? row(t.recycling, `${dayList(sc.recycling.days)}, ${sc.recycling.window}`) : ""}
-      ${sc.bulky ? row(t.bulky, fill(t.bulkyRule, { nth: t.nth[sc.bulky.nth], day: t.days[sc.bulky.day] })) : ""}
-      ${row(t.collector, sc.collector || fill(t.localCouncil, { place: info.area }))}
-    </dl>
-    <p class="dim small">${esc(t.note)}</p>
-    ${report}
+    <div class="info-head"><h3>${esc(t.title)}</h3><div class="agency-meta">${esc(place)}<span class="sep">·</span>${esc(t.sample)}</div></div>
+    ${nextText ? `<div class="next-box"><span class="ct-ic">${ICON.calendar}</span><div><div class="section-label">${esc(t.next)}</div><div class="next-date">${esc(nextText)}</div></div></div>` : ""}
+    <div class="week-strip">${strip}</div>
+    <div class="sched">
+      ${row("dom", t.domestic, `${dayList(sc.domestic.days)} · ${sc.domestic.window}`)}
+      ${sc.recycling ? row("rec", t.recycling, `${dayList(sc.recycling.days)} · ${sc.recycling.window}`) : ""}
+      ${sc.bulky ? row("bulky", t.bulky, fill(t.bulkyRule, { nth: t.nth[sc.bulky.nth], day: t.days[sc.bulky.day] })) : ""}
+    </div>
+    ${collector}
+    <p class="dim small demo-label">${esc(t.note)}</p>
+    <div class="card-actions"><button type="button" class="btn primary" data-say="${esc(fill(t.say, { place }))}">${esc(t.report)}</button></div>
   </div>`;
 }
 
@@ -360,8 +440,8 @@ const TRACK_EN = {
   track: "Track this report", next: "What happens next",
   nextBody: "{agency} receives your report through its complaints channel. You can follow its progress on the Track page with your reference number. You don't need to follow up.",
   escalate: "No action after 14 days? You can escalate to the Public Complaints Bureau (BPA) through SISPAA.",
-  demoNotSent: "Demo: not sent to a real agency.", submitFailed: "Couldn't submit just now. Please try again.",
-  trackTitle: "My reports", trackIntro: "Enter a reference number, or open one of your recent reports. No account needed.",
+  demoNotSent: "Demo: this is not sent to a real agency.", submitFailed: "Couldn't submit just now. Please try again.",
+  trackTitle: "My reports", trackIntro: "Search your reports by keyword, agency, status or reference number. No account needed.",
   trackBtn: "Track", recent: "Recent Reports", noReports: "No reports yet. When you submit a report in the chat, you get a reference number (TH-...) and can follow its progress here.",
   notFound: "We couldn't find a report with reference {ref}. Check the number and try again.",
   loadFailed: "Couldn't load this report just now. It will retry automatically.",
@@ -371,6 +451,10 @@ const TRACK_EN = {
   sendYourself: "Send it yourself", handoffBody: "{agency} doesn't take complaints by email. Copy the report below and send it with the buttons underneath. Keep the reference number for your records.",
   copyText: "Copy report text", textCopied: "Report text copied", openWhatsApp: "Open WhatsApp with this text", callNum: "Call {tel}", category: "Category",
   noteHandoff: "Prepared for you to send to {agency}",
+  fAll: "All", fOpen: "Open", filterLabel: "Filter by status", viewAs: "View", viewGrid: "Grid", viewList: "List",
+  removeLabel: "Remove from this device", removeTitle: "Remove this report?", removeYes: "Remove", removed: "Removed from this device.",
+  removeBody: "“{t}” will be removed from this list on this device only. The agency still has your report, and reference {ref} still works.",
+  openReport: "View details", searchPh: "Search by keyword, agency or reference (TH-…)", searchBtn: "Search", noMatch: "No reports match “{q}”.",
   SUBMITTED: "Submitted", ROUTED: "Sent to agency", RECEIVED: "Received", IN_PROGRESS: "In progress", RESOLVED: "Resolved", REJECTED: "Rejected",
 };
 type TrackStrings = typeof TRACK_EN;
@@ -385,14 +469,18 @@ const TT: Record<Lang, TrackStrings> = {
     track: "Jejak laporan ini", next: "Apa seterusnya",
     nextBody: "{agency} menerima laporan anda melalui saluran aduannya. Anda boleh mengikuti perkembangannya di halaman Jejak dengan nombor rujukan anda. Anda tidak perlu membuat susulan.",
     escalate: "Tiada tindakan selepas 14 hari? Anda boleh membawanya ke Biro Pengaduan Awam (BPA) melalui SISPAA.",
-    demoNotSent: "Demo: tidak dihantar kepada agensi sebenar.", submitFailed: "Tidak dapat menghantar sekarang. Sila cuba lagi.",
-    trackTitle: "Laporan saya", trackIntro: "Masukkan nombor rujukan, atau buka salah satu laporan terkini anda. Tiada akaun diperlukan.",
+    demoNotSent: "Demo: laporan ini tidak dihantar kepada agensi sebenar.", submitFailed: "Tidak dapat menghantar sekarang. Sila cuba lagi.",
+    trackTitle: "Laporan saya", trackIntro: "Cari laporan anda mengikut kata kunci, agensi, status atau nombor rujukan. Tiada akaun diperlukan.",
     trackBtn: "Jejak", recent: "Laporan Terkini", noReports: "Belum ada laporan. Apabila anda menghantar laporan dalam perbualan, anda akan mendapat nombor rujukan (TH-...) dan boleh mengikuti perkembangannya di sini.",
     notFound: "Kami tidak menemui laporan dengan rujukan {ref}. Semak nombor itu dan cuba lagi.",
     loadFailed: "Tidak dapat memuatkan laporan ini sekarang. Ia akan cuba semula secara automatik.",
     handledBy: "Dikendalikan oleh", location: "Lokasi", submittedOn: "Dihantar", updates: "Kemas kini", latest: "Terkini", details: "Butiran",
     back: "Kembali ke Laporan saya", autoRefresh: "Dikemas kini secara automatik setiap 10 saat.",
     noteRouted: "Dihantar kepada {agency} (simulasi)", noteReceived: "Diterima oleh unit aduan agensi (simulasi)",
+    fAll: "Semua", fOpen: "Terbuka", filterLabel: "Tapis mengikut status", viewAs: "Paparan", viewGrid: "Grid", viewList: "Senarai",
+    removeLabel: "Buang daripada peranti ini", removeTitle: "Buang laporan ini?", removeYes: "Buang", removed: "Dibuang daripada peranti ini.",
+    removeBody: "“{t}” akan dibuang daripada senarai ini pada peranti ini sahaja. Agensi masih mempunyai laporan anda, dan rujukan {ref} masih boleh digunakan.",
+    openReport: "Lihat butiran", searchPh: "Cari mengikut kata kunci, agensi atau rujukan (TH-…)", searchBtn: "Cari", noMatch: "Tiada laporan sepadan dengan “{q}”.",
     SUBMITTED: "Dihantar", ROUTED: "Dihantar ke agensi", RECEIVED: "Diterima", IN_PROGRESS: "Dalam tindakan", RESOLVED: "Selesai", REJECTED: "Ditolak",
   },
   zh: {
@@ -404,14 +492,18 @@ const TT: Record<Lang, TrackStrings> = {
     track: "追踪此报告", next: "接下来",
     nextBody: "{agency} 将通过其投诉渠道收到您的报告。您可以凭参考编号在追踪页面查看进度，无需自行跟进。",
     escalate: "14 天后仍无行动？您可以通过 SISPAA 向公共投诉局（BPA）申诉。",
-    demoNotSent: "演示：并未发送给真实机构。", submitFailed: "暂时无法提交，请再试一次。",
-    trackTitle: "我的报告", trackIntro: "输入参考编号，或打开您最近的报告。无需注册账户。",
+    demoNotSent: "演示：此报告不会发送给真实机构。", submitFailed: "暂时无法提交，请再试一次。",
+    trackTitle: "我的报告", trackIntro: "按关键词、机构、状态或参考编号搜索您的报告。无需注册账户。",
     trackBtn: "追踪", recent: "最近的报告", noReports: "还没有报告。在对话中提交报告后，您会获得参考编号（TH-...），并可在此查看进度。",
     notFound: "找不到参考编号为 {ref} 的报告。请检查编号后再试。",
     loadFailed: "暂时无法加载此报告，系统会自动重试。",
     handledBy: "负责机构", location: "地点", submittedOn: "提交时间", updates: "进度更新", latest: "最新", details: "详情",
     back: "返回我的报告", autoRefresh: "每 10 秒自动更新。",
     noteRouted: "已转交至 {agency}（模拟）", noteReceived: "机构投诉部门已受理（模拟）",
+    fAll: "全部", fOpen: "处理中", filterLabel: "按状态筛选", viewAs: "视图", viewGrid: "网格", viewList: "列表",
+    removeLabel: "从此设备移除", removeTitle: "移除此报告？", removeYes: "移除", removed: "已从此设备移除。",
+    removeBody: "“{t}”只会从此设备的列表中移除。机构仍保有您的报告，参考编号 {ref} 依然有效。",
+    openReport: "查看详情", searchPh: "按关键词、机构或参考编号（TH-…）搜索", searchBtn: "搜索", noMatch: "没有与“{q}”相符的报告。",
     SUBMITTED: "已提交", ROUTED: "已转交机构", RECEIVED: "已受理", IN_PROGRESS: "处理中", RESOLVED: "已解决", REJECTED: "已拒绝",
   },
   ta: {
@@ -423,14 +515,18 @@ const TT: Record<Lang, TrackStrings> = {
     track: "இந்தப் புகாரைக் கண்காணி", next: "அடுத்து என்ன",
     nextBody: "{agency} தனது புகார் வழியாக உங்கள் புகாரைப் பெறும். உங்கள் குறிப்பு எண்ணைக் கொண்டு கண்காணிப்புப் பக்கத்தில் முன்னேற்றத்தைப் பார்க்கலாம். நீங்கள் பின்தொடர வேண்டியதில்லை.",
     escalate: "14 நாட்களுக்குப் பிறகும் நடவடிக்கை இல்லையா? SISPAA வழியாகப் பொதுப் புகார் பணியகத்திடம் (BPA) மேல்முறையீடு செய்யலாம்.",
-    demoNotSent: "டெமோ: உண்மையான நிறுவனத்துக்கு அனுப்பப்படவில்லை.", submitFailed: "இப்போது சமர்ப்பிக்க முடியவில்லை. மீண்டும் முயற்சிக்கவும்.",
-    trackTitle: "என் புகார்கள்", trackIntro: "குறிப்பு எண்ணை உள்ளிடவும், அல்லது உங்கள் சமீபத்திய புகாரைத் திறக்கவும். கணக்கு தேவையில்லை.",
+    demoNotSent: "டெமோ: இது உண்மையான நிறுவனத்துக்கு அனுப்பப்படவில்லை.", submitFailed: "இப்போது சமர்ப்பிக்க முடியவில்லை. மீண்டும் முயற்சிக்கவும்.",
+    trackTitle: "என் புகார்கள்", trackIntro: "உங்கள் புகார்களைச் சொல், நிறுவனம், நிலை அல்லது குறிப்பு எண் மூலம் தேடுங்கள். கணக்கு தேவையில்லை.",
     trackBtn: "கண்காணி", recent: "சமீபத்திய புகார்கள்", noReports: "இன்னும் புகார்கள் இல்லை. உரையாடலில் புகாரைச் சமர்ப்பித்தால், குறிப்பு எண் (TH-...) கிடைக்கும்; அதன் முன்னேற்றத்தை இங்கே பார்க்கலாம்.",
     notFound: "{ref} என்ற குறிப்பு எண்ணுடன் புகார் எதுவும் இல்லை. எண்ணைச் சரிபார்த்து மீண்டும் முயற்சிக்கவும்.",
     loadFailed: "இந்தப் புகாரை இப்போது ஏற்ற முடியவில்லை. தானாகவே மீண்டும் முயற்சிக்கும்.",
     handledBy: "கையாளும் நிறுவனம்", location: "இடம்", submittedOn: "சமர்ப்பித்த நேரம்", updates: "புதுப்பிப்புகள்", latest: "சமீபத்தியது", details: "விவரங்கள்",
     back: "என் புகார்களுக்குத் திரும்பு", autoRefresh: "ஒவ்வொரு 10 வினாடிக்கும் தானாகப் புதுப்பிக்கப்படும்.",
     noteRouted: "{agency} நிறுவனத்துக்கு அனுப்பப்பட்டது (மாதிரி)", noteReceived: "நிறுவனத்தின் புகார் பிரிவு பெற்றுக்கொண்டது (மாதிரி)",
+    fAll: "அனைத்தும்", fOpen: "நிலுவையில்", filterLabel: "நிலை வாரியாக வடிகட்டு", viewAs: "காட்சி", viewGrid: "கட்டம்", viewList: "பட்டியல்",
+    removeLabel: "இந்தச் சாதனத்திலிருந்து நீக்கு", removeTitle: "இந்தப் புகாரை நீக்கவா?", removeYes: "நீக்கு", removed: "இந்தச் சாதனத்திலிருந்து நீக்கப்பட்டது.",
+    removeBody: "“{t}” இந்தச் சாதனத்தின் பட்டியலிலிருந்து மட்டுமே நீக்கப்படும். நிறுவனத்திடம் உங்கள் புகார் இருக்கும்; குறிப்பு எண் {ref} தொடர்ந்து வேலை செய்யும்.",
+    openReport: "விவரங்களைப் பார்", searchPh: "சொல், நிறுவனம் அல்லது குறிப்பு எண் (TH-…) மூலம் தேடுக", searchBtn: "தேடு", noMatch: "“{q}” உடன் பொருந்தும் புகார் இல்லை.",
     SUBMITTED: "சமர்ப்பிக்கப்பட்டது", ROUTED: "நிறுவனத்துக்கு அனுப்பப்பட்டது", RECEIVED: "பெறப்பட்டது", IN_PROGRESS: "நடவடிக்கையில்", RESOLVED: "தீர்க்கப்பட்டது", REJECTED: "நிராகரிக்கப்பட்டது",
   },
 };
@@ -457,17 +553,15 @@ export function submittedCard(c: Case, lang?: string): string {
   const s = strings(lang), t = tstrings(lang);
   const p = c.routing.primary;
   return `<div class="card submitted-card" data-ref="${esc(c.ref)}">
-    <div class="row"><h3>${esc(t.submittedTitle)}</h3><span class="pill demo-pill">${esc(s.demo)}</span></div>
-    <div class="ref-box"><div><div class="dim small">${esc(t.refLabel)}</div><div class="ref-num">${esc(c.ref)}</div></div>
-      <button type="button" class="chip copy-ref" data-copy="${esc(c.ref)}" data-copied="${esc(t.copied)}">${esc(t.copy)}</button></div>
-    <dl class="kv"><dt>${esc(s.agency)}</dt><dd><strong>${esc(p.name)}</strong> ${levelPill(p.level, s)}</dd></dl>
+    <div class="info-head"><h3>${ICON.check} ${esc(t.submittedTitle)}</h3>${disclaimer(t.demoNotSent)}</div>
+    <div class="ref-box"><div><div class="section-label">${esc(t.refLabel)}</div><div class="ref-num">${esc(c.ref)}</div></div>
+      <button type="button" class="btn copy-ref" data-copy="${esc(c.ref)}" data-copied="${esc(t.copied)}">${ICON.copy}<span>${esc(t.copy)}</span></button></div>
+    <div class="section-label">${esc(s.agency)}</div>
+    ${agencyHeader(p, s, levelText(p.level, s))}
+    ${isHandoff(p.delivery) ? handoffStep(c, lang) : `<p class="next-body"><strong>${esc(t.next)}.</strong> ${esc(fill(t.nextBody, { agency: p.name }))}</p>`}
+    <div class="card-actions"><button type="button" class="btn primary" data-track="${esc(c.ref)}">${esc(t.track)}</button></div>
     ${deliveredVia(p, s)}
-    ${isHandoff(p.delivery) ? handoffStep(c, lang) : `${contactList(p, s)}
-    <p><strong>${esc(t.next)}</strong></p>
-    <p>${esc(fill(t.nextBody, { agency: p.name }))}</p>`}
     <p class="dim small">${esc(t.escalate)}</p>
-    <div class="confirm-actions"><button type="button" class="btn primary" data-track="${esc(c.ref)}">${esc(t.track)}</button></div>
-    <p class="dim small demo-label">${esc(t.demoNotSent)}</p>
   </div>`;
 }
 
@@ -509,32 +603,85 @@ function handoffStep(c: Case, lang?: string): string {
   </div>`;
 }
 
-export interface RecentRef { ref: string; summary: string; agency: string; createdAt: string; status: Status }
+export interface RecentRef { ref: string; summary: string; agency: string; createdAt: string; status: Status; logoUrl?: string; level?: Level }
 
-const miniSteps = (st: Status) => {
-  const n = FLOW.indexOf(st);
-  return `<div class="mini-steps">${FLOW.map((_, i) => `<i class="${i <= n ? "on" : ""}"></i>`).join("")}</div>`;
+/** Segmented progress ring (one segment per step): yellow until resolved, green when resolved, red when rejected. */
+export function statusRing(st: Status, cls = "rr-ring"): string {
+  const done = st === "REJECTED" ? FLOW.length : FLOW.indexOf(st) + 1;
+  const ring = ringKind(st);
+  const seg = 100 / FLOW.length, gap = 7;
+  const segs = FLOW.map((_, i) =>
+    `<circle class="rr-seg${i < done ? " on" : ""}" style="--i:${i}" cx="18" cy="18" r="15" pathLength="100" stroke-dasharray="${seg - gap} ${100 - seg + gap}" stroke-dashoffset="${-(i * seg + gap / 2)}"/>`).join("");
+  const mark = ring === "ok" ? '<path class="rr-mark" d="M13 18.5l3.3 3.3L23.5 14.5"/>'
+    : ring === "no" ? '<path class="rr-mark" d="M14 14l8 8M22 14l-8 8"/>' : "";
+  return `<span class="${cls} ${ring}" aria-hidden="true"><svg viewBox="0 0 36 36">${segs}${mark}</svg></span>`;
+}
+const ringKind = (st: Status) => (st === "RESOLVED" ? "ok" : st === "REJECTED" ? "no" : "wip");
+
+export type ReportsView = "grid" | "list";
+export type ReportsFilter = "all" | "open" | "resolved" | "rejected";
+export const statusGroup = (st: Status): Exclude<ReportsFilter, "all"> => (st === "RESOLVED" ? "resolved" : st === "REJECTED" ? "rejected" : "open");
+
+/** One report card on the My reports page: the agency (logo, type, name) as the hero, tinted by agency type,
+ *  then status, summary, progress and ref. The card is a <button data-track>; "Remove from this device" is a
+ *  sibling button (buttons can't nest), both inside .rp-item, which the filters hide. */
+function reportCard(r: RecentRef, t: TrackStrings, s: Strings, lang?: string, idx = 0): string {
+  const n = FLOW.indexOf(r.status);
+  const steps = r.status === "REJECTED"
+    ? `<span class="rp-steps rejected"><span class="rp-step on now"><i></i></span></span>`
+    : `<span class="rp-steps">${FLOW.map((_, i) => `<span class="rp-step${i <= n ? " on" : ""}${i === n ? " now" : ""}"><i></i></span>`).join("")}</span>`;
+  const logo = r.logoUrl
+    ? `<img class="rp-logo" src="${esc(r.logoUrl)}" alt="" loading="lazy" referrerpolicy="no-referrer">`
+    : `<span class="rp-logo rp-initials" aria-hidden="true">${esc(initials(r.agency))}</span>`;
+  return `<div class="rp-item" data-group="${statusGroup(r.status)}" style="--n:${idx}">
+    <button type="button" class="rp-card lv-${esc(r.level ?? "none")} ${ringKind(r.status)}" data-track="${esc(r.ref)}" aria-label="${esc(r.summary)}. ${esc(t[r.status] ?? r.status)}. ${esc(r.agency)}. ${esc(r.ref)}">
+      <span class="rp-hero">${logo}
+        <span class="rp-agency">${r.level ? `<span class="rp-lvl">${esc(s[r.level] ?? r.level)}</span>` : ""}<span class="rp-v">${esc(r.agency)}</span></span>
+      </span>
+      <span class="rp-body">
+        <span class="rp-top"><span class="rp-dot"></span><span class="rp-status-l">${esc(t[r.status] ?? r.status)}</span><span class="rp-date">${esc(when(r.createdAt, lang))}</span></span>
+        <span class="rp-title">${esc(r.summary)}</span>
+        ${steps}
+        <span class="rp-foot"><span class="rp-ref">${esc(r.ref)}</span><span class="rp-open">${esc(t.openReport)}<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M6 3.5L10.5 8 6 12.5"/></svg></span></span>
+      </span>
+    </button>
+    <button type="button" class="rp-remove" data-rremove="${esc(r.ref)}" aria-label="${esc(t.removeLabel)}: ${esc(r.summary)}" title="${esc(t.removeLabel)}"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 6h12M8 6V4.5h4V6M6 6l.8 10h6.4L14 6"/></svg></button>
+  </div>`;
+}
+
+const VIEW_ICON: Record<ReportsView, string> = {
+  grid: '<svg viewBox="0 0 20 20" aria-hidden="true"><rect x="3" y="3" width="6" height="6" rx="1.6"/><rect x="11" y="3" width="6" height="6" rx="1.6"/><rect x="3" y="11" width="6" height="6" rx="1.6"/><rect x="11" y="11" width="6" height="6" rx="1.6"/></svg>',
+  list: '<svg viewBox="0 0 20 20" aria-hidden="true"><rect x="3" y="3.5" width="14" height="5" rx="1.6"/><rect x="3" y="11.5" width="14" height="5" rx="1.6"/></svg>',
 };
 
-/** Track page (the "My reports" view): ref input plus the recent refs from localStorage. */
-export function trackPage(recent: RecentRef[], lang?: string, message = ""): string {
-  const t = tstrings(lang);
-  const list = recent.length
-    ? `<div class="side-label track-label">${esc(t.recent)}</div>` + recent.map((r) => `<button type="button" class="report-item" data-track="${esc(r.ref)}">
-        <div class="row"><strong>${esc(r.summary)}</strong>${statusPill(r.status, t)}</div>
-        ${miniSteps(r.status)}
-        <div class="dim small">${esc(r.ref)} · ${esc(r.agency)} · ${esc(when(r.createdAt, lang))}</div>
-      </button>`).join("")
-    : `<div class="empty"><p class="dim">${esc(t.noReports)}</p></div>`;
-  return `<h2>${esc(t.trackTitle)}</h2>
+/** Track page (the "My reports" view): search (keyword, agency, status or TH- ref), status chips, Grid/List toggle and
+ *  every saved report as a card. app.js applies the search and chip filters (applyReportFilters) on .rp-item. */
+export function trackPage(recent: RecentRef[], lang?: string, message = "", view: ReportsView = "grid", filter: ReportsFilter = "all"): string {
+  const t = tstrings(lang), s = strings(lang);
+  const count = (f: ReportsFilter) => (f === "all" ? recent.length : recent.filter((r) => statusGroup(r.status) === f).length);
+  const chip = (f: ReportsFilter, label: string) => {
+    const n = count(f);
+    return `<button type="button" class="rp-chip f-${f}${filter === f ? " on" : ""}" data-rfilter="${f}" aria-pressed="${filter === f}"${n || f === "all" ? "" : " disabled"}>${esc(label)}<span class="rp-n">${n}</span></button>`;
+  };
+  const toggle = (v: ReportsView, label: string) =>
+    `<button type="button" class="rp-tog${view === v ? " on" : ""}" data-rview="${v}" aria-pressed="${view === v}" aria-label="${esc(label)}" title="${esc(label)}">${VIEW_ICON[v]}</button>`;
+  const body = !recent.length
+    ? `<div class="empty"><p class="dim">${esc(t.noReports)}</p></div>`
+    : `<div class="rp-tools">
+        <div class="rp-chips" role="group" aria-label="${esc(t.filterLabel)}">${chip("all", t.fAll)}${chip("open", t.fOpen)}${chip("resolved", t.RESOLVED)}${chip("rejected", t.REJECTED)}</div>
+        <div class="rp-toggle" role="group" aria-label="${esc(t.viewAs)}">${toggle("grid", t.viewGrid)}${toggle("list", t.viewList)}</div>
+      </div>
+      <div class="rp-${view}">${recent.map((r, i) => reportCard(r, t, s, lang, i)).join("")}</div>
+      <div class="empty rp-nomatch" hidden><p class="dim" data-tpl="${esc(t.noMatch)}"></p></div>`;
+  return `<div class="rp-head"><h2>${esc(t.trackTitle)}</h2><span class="disclaimer-pill" role="note">${ICON.alert}${esc(t.demoNotSent)}</span></div>
     <p class="dim">${esc(t.trackIntro)}</p>
-    <form class="track-form" id="trackForm" autocomplete="off">
-      <input id="trackInput" type="text" placeholder="TH-20261206-1234" aria-label="${esc(t.refLabel)}" maxlength="20" spellcheck="false">
-      <button type="submit" class="btn primary">${esc(t.trackBtn)}</button>
+    <form class="track-form" id="trackForm" role="search" autocomplete="off">
+      <span class="rp-search"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="8.5" cy="8.5" r="5.5"/><path d="M13 13l4 4"/></svg>
+      <input id="trackInput" type="search" placeholder="${esc(t.searchPh)}" aria-label="${esc(t.searchPh)}" maxlength="80" spellcheck="false"></span>
+      <button type="submit" class="btn primary">${esc(t.searchBtn)}</button>
     </form>
     ${message ? `<div class="empty track-msg" role="status"><p>${esc(message)}</p></div>` : ""}
-    <div class="report-list">${list}</div>
-    <p class="dim small">${esc(t.demoNotSent)}</p>`;
+    <div class="report-list">${body}</div>`;
 }
 
 export const notFoundText = (ref: string, lang?: string) => fill(tstrings(lang).notFound, { ref });
@@ -562,18 +709,17 @@ export function trackDetail(c: Case, lang?: string, error = ""): string {
     <div class="badges">${statusPill(c.status, t)}<span class="pill demo-pill">${esc(s.demo)}</span></div>
     <p class="dim small">${esc(t.refLabel)}: <strong class="ref-inline">${esc(c.ref)}</strong> · ${esc(t.submittedOn)} ${esc(when(c.createdAt, lang))}</p>
     ${error ? `<p class="dim small track-err" role="status">${esc(error)}</p>` : ""}
-    ${rejected ? "" : `<div class="steps">${steps}</div>`}
+    ${rejected ? "" : `<div class="steps st-${ringKind(c.status)}">${steps}</div>`}
     <div class="card"><h3>${esc(t.updates)}</h3><ul class="feed">${events}</ul><p class="dim small">${esc(t.autoRefresh)}</p></div>
-    <div class="card"><h3>${esc(t.handledBy)}</h3>
-      <div class="row agency-head"><strong>${esc(p.name)}</strong></div>
-      <div class="badges">${levelPill(p.level, s)}</div>
+    <div class="card handled-card"><div class="section-label">${esc(t.handledBy)}</div>
+      ${agencyHeader(p, s, levelText(p.level, s))}
       ${contactList(p, s)}
     </div>
     <div class="card"><h3>${esc(t.details)}</h3><dl class="kv">
       ${place ? `<dt>${esc(t.location)}</dt><dd>${esc(place)}</dd>` : ""}
       ${details.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join("")}
     </dl>${thumbsHtml(c.photoUrls ?? [], s.photos, true)}</div>
-    <p class="dim small demo-label">${esc(t.demoNotSent)}</p>`;
+    ${disclaimer(t.demoNotSent)}`;
 }
 export { tstrings };
 
@@ -596,7 +742,7 @@ export function guessLang(text: string): Lang {
   return (text.match(MALAY) ?? []).length >= 2 ? "ms" : "en";
 }
 
-export const THCards = { thumbsHtml, handoffText, renderBlocks, isYes, readContact, orderContacts, strings, guessLang, submitPipeline, submittedCard, trackPage, trackDetail, notFoundText, tstrings };
+export const THCards = { thumbsHtml, handoffText, renderBlocks, isYes, readContact, orderContacts, strings, guessLang, submitPipeline, submittedCard, trackPage, trackDetail, statusRing, statusGroup, notFoundText, tstrings };
 
 declare global {
   interface Window { THCards: typeof THCards }

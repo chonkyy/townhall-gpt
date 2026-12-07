@@ -27,7 +27,7 @@ const token = q.get("t") ?? "";
 const human = (k: string) => k.replace(/_/g, " ").replace(/^./, (c) => c.toUpperCase());
 const when = (iso: string) => new Date(iso).toLocaleString("en-MY", { timeZone: "Asia/Kuala_Lumpur", dateStyle: "medium", timeStyle: "short" });
 
-document.title = `Update ${ref} · TownhallGPT (demo)`;
+document.title = `Update ${ref} · TownHallGPT (demo)`;
 document.body.innerHTML = `<main class="respond"><div class="respond-banner">Demo agency view. Not an official government service.</div><div id="respondBody"><p class="dim">Loading…</p></div></main>`;
 const body = document.getElementById("respondBody")!;
 

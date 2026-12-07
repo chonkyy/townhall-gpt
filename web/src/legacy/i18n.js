@@ -3,16 +3,16 @@
 (() => {
   const T = {
     en: {
-      title: "TownhallGPT",
-      new: "New", search: "Search", reports: "My reports", agency: "Who handles this?",
-      recents: "Recent Chats", language: "Language", auto: "Auto-detect", theme: "Theme", themeSystem: "System", themeLight: "Light", themeDark: "Dark",
+      title: "TownHallGPT",
+      new: "New chat", delChat: "Delete chat", delTitle: "Delete chat?", delBody: "This will permanently delete “{t}” from this browser. You can’t undo this.", del: "Delete", cancel: "Cancel", search: "Search", reports: "My reports", agency: "Who handles this?",
+      recents: "Previous Chats", language: "Language", auto: "Auto-detect", theme: "Theme", themeSystem: "System", themeLight: "Light", themeDark: "Dark",
       openSidebar: "Open sidebar", collapseSidebar: "Collapse sidebar", expandSidebar: "Expand sidebar",
-      hero: "Tell me your problem!",
+      heroes: ["How may I be of assistance?", "What are your enquiries today?", "How may I help you?", "How may I assist you today?", "What’s on your mind today?"],
       add: "Add", upload: "Add files", uploadSub: "Photos now, documents soon", docSoon: "Document upload is coming soon.",
       placeholder: "Describe the problem or ask a question",
       dictate: "Dictate", voice: "Voice conversation", send: "Send", remove: "Remove",
       demoNote: "Demo for AWS CendekiAwan 2026. Reports are not sent to real agencies. Never share your IC, bank or password details.",
-      listening: "Listening…", speaking: "Speaking…", thinking: "Thinking…", end: "End",
+      stopDictate: "Stop dictation", tapToSpeak: "Tap to speak", paused: "Paused. Tap the mic to speak", noTts: "This browser has no speech voices, so replies are shown as text only. Try Chrome or Edge.", listening: "Listening…", speaking: "Speaking…", thinking: "Thinking…", end: "End",
       reportsTitle: "My reports",
       reportsSub: "Track the progress of everything you've reported. You don't need to follow up.",
       noReports: "No reports yet.",
@@ -28,7 +28,7 @@
       noVoice: "Voice conversation isn't supported in this browser. Try Chrome or Edge.",
       dictErr: "Dictation error: ", micBlocked: "Microphone permission is blocked.",
       agencyTitle: "Who handles this?",
-      agencyIntro: "Tell TownhallGPT what's wrong and where. It works out which body is responsible: a federal agency, a state body, your local council or a utility, anywhere in Malaysia.",
+      agencyIntro: "Tell TownHallGPT what's wrong and where. It works out which body is responsible: a federal agency, a state body, your local council or a utility, anywhere in Malaysia.",
       examples: "Examples",
       ex: [
         ["Pothole on a town road", "Your local council (for example MBPJ in Petaling Jaya, DBKL in Kuala Lumpur)"],
@@ -46,25 +46,18 @@
       guideMore: "Some matches are older. Click “{all}” to see them.",
       guideNone: "Nothing matches “{q}”. Try a keyword, a name or a date like “7 Dec”.",
       guideAsk: "What should I look for? Try “search pothole” or “search 7 Dec”.", searchHint: "Search your chats and pages", searchTip: "Tip: type \"search\" followed by a word to search here.",
-      sug: [
-        "There's a huge pothole on Jalan SS2/24 near the SS2 morning market in PJ",
-        "When does the rubbish truck come to Taman Tun Dr Ismail?",
-        "No water in my house in Bayan Lepas since 6am",
-        "The street light on Jalan Tun Razak has been broken for a week",
-        "This shop is selling cooking oil above the controlled price"
-      ]
     },
     ms: {
-      title: "TownhallGPT",
-      new: "Baharu", search: "Cari", reports: "Laporan saya", agency: "Siapa yang uruskan?",
-      recents: "Sembang Terkini", language: "Bahasa", auto: "Kesan automatik", theme: "Tema", themeSystem: "Ikut sistem", themeLight: "Cerah", themeDark: "Gelap",
+      title: "TownHallGPT",
+      new: "Sembang baharu", delChat: "Padam sembang", delTitle: "Padam sembang?", delBody: "Sembang “{t}” akan dipadam terus daripada pelayar ini. Tindakan ini tidak boleh dibatalkan.", del: "Padam", cancel: "Batal", search: "Cari", reports: "Laporan saya", agency: "Siapa yang uruskan?",
+      recents: "Sembang Sebelumnya", language: "Bahasa", auto: "Kesan automatik", theme: "Tema", themeSystem: "Ikut sistem", themeLight: "Cerah", themeDark: "Gelap",
       openSidebar: "Buka bar sisi", collapseSidebar: "Tutup bar sisi", expandSidebar: "Kembangkan bar sisi",
-      hero: "Ceritakan masalah anda!",
+      heroes: ["Bagaimana saya boleh membantu?", "Apakah pertanyaan anda hari ini?", "Bagaimana saya boleh bantu anda?", "Apa yang boleh saya bantu hari ini?", "Apa yang ada di fikiran anda hari ini?"],
       add: "Tambah", upload: "Tambah fail", uploadSub: "Gambar kini, dokumen tidak lama lagi", docSoon: "Muat naik dokumen akan datang tidak lama lagi.",
       placeholder: "Terangkan masalah atau tanya soalan",
       dictate: "Imlak suara", voice: "Perbualan suara", send: "Hantar", remove: "Buang",
       demoNote: "Demo untuk AWS CendekiAwan 2026. Laporan tidak dihantar kepada agensi sebenar. Jangan kongsi maklumat IC, bank atau kata laluan anda.",
-      listening: "Mendengar…", speaking: "Bercakap…", thinking: "Berfikir…", end: "Tamat",
+      stopDictate: "Henti imlak", tapToSpeak: "Ketik untuk bercakap", paused: "Dijeda. Ketik mikrofon untuk bercakap", noTts: "Pelayar ini tiada suara pertuturan, jadi jawapan hanya dipaparkan sebagai teks. Cuba Chrome atau Edge.", listening: "Mendengar…", speaking: "Bercakap…", thinking: "Berfikir…", end: "Tamat",
       reportsTitle: "Laporan saya",
       reportsSub: "Jejaki perkembangan semua perkara yang anda laporkan. Anda tidak perlu membuat susulan.",
       noReports: "Belum ada laporan.",
@@ -80,7 +73,7 @@
       noVoice: "Perbualan suara tidak disokong dalam pelayar ini. Cuba Chrome atau Edge.",
       dictErr: "Ralat imlak: ", micBlocked: "Kebenaran mikrofon disekat.",
       agencyTitle: "Siapa yang uruskan?",
-      agencyIntro: "Beritahu TownhallGPT apa yang bermasalah dan di mana. Ia akan menentukan pihak yang bertanggungjawab: agensi persekutuan, badan negeri, pihak berkuasa tempatan atau syarikat utiliti, di mana-mana sahaja di Malaysia.",
+      agencyIntro: "Beritahu TownHallGPT apa yang bermasalah dan di mana. Ia akan menentukan pihak yang bertanggungjawab: agensi persekutuan, badan negeri, pihak berkuasa tempatan atau syarikat utiliti, di mana-mana sahaja di Malaysia.",
       examples: "Contoh",
       ex: [
         ["Lubang di jalan bandar", "Pihak berkuasa tempatan anda (contohnya MBPJ di Petaling Jaya, DBKL di Kuala Lumpur)"],
@@ -98,25 +91,18 @@
       guideMore: "Ada padanan yang lebih lama. Klik “{all}” untuk melihatnya.",
       guideNone: "Tiada padanan untuk “{q}”. Cuba kata kunci, nama atau tarikh seperti “7 Dis”.",
       guideAsk: "Apa yang anda cari? Cuba “cari lubang” atau “cari 7 Dis”.", searchHint: "Cari sembang dan halaman anda", searchTip: "Petua: taip \"cari\" diikuti perkataan untuk mencari di sini.",
-      sug: [
-        "Ada lubang besar di Jalan SS2/24 berhampiran pasar pagi SS2 di PJ",
-        "Bila lori sampah datang ke Taman Tun Dr Ismail?",
-        "Tiada air di rumah saya di Bayan Lepas sejak pukul 6 pagi",
-        "Lampu jalan rosak di Jalan Tun Razak sejak seminggu",
-        "Kedai ni jual minyak masak lebih mahal dari harga kawalan"
-      ]
     },
     zh: {
-      title: "TownhallGPT",
-      new: "新建", search: "搜索", reports: "我的报告", agency: "该由谁处理？",
-      recents: "最近的对话", language: "语言", auto: "自动检测", theme: "主题", themeSystem: "跟随系统", themeLight: "浅色", themeDark: "深色",
+      title: "TownHallGPT",
+      new: "新对话", delChat: "删除对话", delTitle: "删除对话？", delBody: "将从此浏览器永久删除“{t}”。此操作无法撤销。", del: "删除", cancel: "取消", search: "搜索", reports: "我的报告", agency: "该由谁处理？",
+      recents: "之前的对话", language: "语言", auto: "自动检测", theme: "主题", themeSystem: "跟随系统", themeLight: "浅色", themeDark: "深色",
       openSidebar: "打开侧边栏", collapseSidebar: "收起侧边栏", expandSidebar: "展开侧边栏",
-      hero: "告诉我你遇到的问题！",
+      heroes: ["有什么可以为你效劳的吗？", "今天想咨询些什么？", "我能帮你什么？", "今天我能为你提供什么帮助？", "今天有什么想说的吗？"],
       add: "添加", upload: "添加文件", uploadSub: "现可上传照片，文件即将推出", docSoon: "文件上传功能即将推出。",
       placeholder: "描述问题或提出疑问",
       dictate: "语音输入", voice: "语音对话", send: "发送", remove: "移除",
       demoNote: "AWS CendekiAwan 2026 演示版本。报告不会发送给真正的机构。请勿透露你的身份证、银行或密码信息。",
-      listening: "正在聆听…", speaking: "正在讲话…", thinking: "正在思考…", end: "结束",
+      stopDictate: "停止语音输入", tapToSpeak: "点按说话", paused: "已暂停。点按麦克风说话", noTts: "此浏览器没有语音朗读声音，回复只会以文字显示。请改用 Chrome 或 Edge。", listening: "正在聆听…", speaking: "正在讲话…", thinking: "正在思考…", end: "结束",
       reportsTitle: "我的报告",
       reportsSub: "追踪你提交的所有报告的进展，无需自己跟进。",
       noReports: "还没有报告。",
@@ -132,7 +118,7 @@
       noVoice: "此浏览器不支持语音对话。请使用 Chrome 或 Edge。",
       dictErr: "语音输入错误：", micBlocked: "麦克风权限已被阻止。",
       agencyTitle: "该由谁处理？",
-      agencyIntro: "告诉 TownhallGPT 出了什么问题以及在哪里。它会判断由哪个单位负责：联邦机构、州政府单位、地方议会或公用事业公司，马来西亚各地皆适用。",
+      agencyIntro: "告诉 TownHallGPT 出了什么问题以及在哪里。它会判断由哪个单位负责：联邦机构、州政府单位、地方议会或公用事业公司，马来西亚各地皆适用。",
       examples: "示例",
       ex: [
         ["市区道路出现坑洞", "你所在的地方议会（例如八打灵再也的 MBPJ、吉隆坡的 DBKL）"],
@@ -150,25 +136,18 @@
       guideMore: "有些结果较早。点击“{all}”查看。",
       guideNone: "没有与“{q}”匹配的内容。试试关键词、名称或日期，例如“12月7日”。",
       guideAsk: "你想找什么？试试“搜索 坑洞”或“搜索 12月7日”。", searchHint: "搜索你的对话和页面", searchTip: "提示：输入“搜索”加关键词即可在此搜索。",
-      sug: [
-        "八打灵再也 SS2 早市附近的 Jalan SS2/24 有一个很大的坑洞",
-        "垃圾车什么时候会来 Taman Tun Dr Ismail？",
-        "我在 Bayan Lepas 的家从早上 6 点起就没有水",
-        "Jalan Tun Razak 的路灯已经坏了一个星期",
-        "这家店的食用油售价高于管制价格"
-      ]
     },
     ta: {
-      title: "TownhallGPT",
-      new: "புதியது", search: "தேடு", reports: "என் புகார்கள்", agency: "இதை யார் கையாள்வார்?",
-      recents: "சமீபத்திய அரட்டைகள்", language: "மொழி", auto: "தானாகக் கண்டறி", theme: "தீம்", themeSystem: "கணினி அமைப்பு", themeLight: "வெளிர்", themeDark: "இருண்ட",
+      title: "TownHallGPT",
+      new: "புதிய அரட்டை", delChat: "அரட்டையை நீக்கு", delTitle: "அரட்டையை நீக்கவா?", delBody: "“{t}” இந்த உலாவியிலிருந்து நிரந்தரமாக நீக்கப்படும். இதைத் திரும்பப் பெற முடியாது.", del: "நீக்கு", cancel: "ரத்து", search: "தேடு", reports: "என் புகார்கள்", agency: "இதை யார் கையாள்வார்?",
+      recents: "முந்தைய அரட்டைகள்", language: "மொழி", auto: "தானாகக் கண்டறி", theme: "தீம்", themeSystem: "கணினி அமைப்பு", themeLight: "வெளிர்", themeDark: "இருண்ட",
       openSidebar: "பக்கப்பட்டியைத் திற", collapseSidebar: "பக்கப்பட்டியைச் சுருக்கு", expandSidebar: "பக்கப்பட்டியை விரி",
-      hero: "உங்கள் பிரச்சினையைச் சொல்லுங்கள்!",
+      heroes: ["நான் உங்களுக்கு எவ்வாறு உதவலாம்?", "இன்று உங்கள் கேள்விகள் என்ன?", "நான் உங்களுக்கு எப்படி உதவ முடியும்?", "இன்று உங்களுக்கு என்ன உதவி வேண்டும்?", "இன்று உங்கள் மனதில் என்ன இருக்கிறது?"],
       add: "சேர்", upload: "கோப்புகளைச் சேர்", uploadSub: "இப்போது படங்கள், ஆவணங்கள் விரைவில்", docSoon: "ஆவணப் பதிவேற்றம் விரைவில் வருகிறது.",
       placeholder: "பிரச்சினையை விவரிக்கவும் அல்லது கேள்வி கேளுங்கள்",
       dictate: "குரல் மூலம் தட்டச்சு", voice: "குரல் உரையாடல்", send: "அனுப்பு", remove: "நீக்கு",
       demoNote: "AWS CendekiAwan 2026-க்கான டெமோ. புகார்கள் உண்மையான அமைப்புகளுக்கு அனுப்பப்படுவதில்லை. உங்கள் அடையாள அட்டை, வங்கி அல்லது கடவுச்சொல் விவரங்களை ஒருபோதும் பகிர வேண்டாம்.",
-      listening: "கேட்கிறேன்…", speaking: "பேசுகிறேன்…", thinking: "யோசிக்கிறேன்…", end: "முடி",
+      stopDictate: "குரல் தட்டச்சை நிறுத்து", tapToSpeak: "பேச தட்டவும்", paused: "இடைநிறுத்தப்பட்டது. பேச மைக்கைத் தட்டவும்", noTts: "இந்த உலாவியில் பேச்சுக் குரல்கள் இல்லை, எனவே பதில்கள் உரையாக மட்டுமே காட்டப்படும். Chrome அல்லது Edge-ஐ முயற்சிக்கவும்.", listening: "கேட்கிறேன்…", speaking: "பேசுகிறேன்…", thinking: "யோசிக்கிறேன்…", end: "முடி",
       reportsTitle: "என் புகார்கள்",
       reportsSub: "நீங்கள் அளித்த அனைத்துப் புகார்களின் முன்னேற்றத்தையும் கண்காணியுங்கள். நீங்கள் தொடர்ந்து விசாரிக்கத் தேவையில்லை.",
       noReports: "இன்னும் புகார்கள் இல்லை.",
@@ -184,7 +163,7 @@
       noVoice: "இந்த உலாவியில் குரல் உரையாடல் ஆதரிக்கப்படவில்லை. Chrome அல்லது Edge பயன்படுத்தவும்.",
       dictErr: "குரல் தட்டச்சுப் பிழை: ", micBlocked: "மைக்ரோஃபோன் அனுமதி தடுக்கப்பட்டுள்ளது.",
       agencyTitle: "இதை யார் கையாள்வார்?",
-      agencyIntro: "என்ன பிரச்சினை, எங்கே என்பதை TownhallGPT-இடம் சொல்லுங்கள். மலேசியாவில் எங்கிருந்தாலும், எந்த அமைப்பு பொறுப்பு என்பதை அது கண்டறியும்: கூட்டரசு நிறுவனம், மாநில அமைப்பு, உள்ளூராட்சி மன்றம் அல்லது பயன்பாட்டு நிறுவனம்.",
+      agencyIntro: "என்ன பிரச்சினை, எங்கே என்பதை TownHallGPT-இடம் சொல்லுங்கள். மலேசியாவில் எங்கிருந்தாலும், எந்த அமைப்பு பொறுப்பு என்பதை அது கண்டறியும்: கூட்டரசு நிறுவனம், மாநில அமைப்பு, உள்ளூராட்சி மன்றம் அல்லது பயன்பாட்டு நிறுவனம்.",
       examples: "எடுத்துக்காட்டுகள்",
       ex: [
         ["நகரச் சாலையில் பள்ளம்", "உங்கள் உள்ளூராட்சி மன்றம் (எ.கா. பெட்டாலிங் ஜெயாவில் MBPJ, கோலாலம்பூரில் DBKL)"],
@@ -202,13 +181,6 @@
       guideMore: "சில முடிவுகள் பழையவை. அவற்றைப் பார்க்க “{all}” என்பதைத் தட்டவும்.",
       guideNone: "“{q}” க்குப் பொருத்தமானவை இல்லை. முக்கிய சொல், பெயர் அல்லது “டிச. 7” போன்ற தேதியை முயலவும்.",
       guideAsk: "எதைத் தேட வேண்டும்? “தேடு பள்ளம்” அல்லது “தேடு டிச. 7” என்று முயலவும்.", searchHint: "உங்கள் அரட்டைகளையும் பக்கங்களையும் தேடுங்கள்", searchTip: "குறிப்பு: இங்கே தேட \"தேடு\" என்று தட்டச்சு செய்து ஒரு சொல்லைச் சேர்க்கவும்.",
-      sug: [
-        "பெட்டாலிங் ஜெயா SS2 காலைச் சந்தைக்கு அருகில் Jalan SS2/24-இல் பெரிய பள்ளம் உள்ளது",
-        "Taman Tun Dr Ismail-க்குக் குப்பை லாரி எப்போது வரும்?",
-        "Bayan Lepas-இல் உள்ள என் வீட்டில் காலை 6 மணி முதல் தண்ணீர் இல்லை",
-        "Jalan Tun Razak-இல் தெருவிளக்கு ஒரு வாரமாகப் பழுதாகி உள்ளது",
-        "இந்தக் கடை சமையல் எண்ணெயைக் கட்டுப்பாட்டு விலையை விட அதிகமாக விற்கிறது"
-      ]
     }
   };
 
@@ -216,7 +188,14 @@
   let cur = "en";
   const code = (l) => (T[l] ? l : "en");
 
-  function t(key) { return (T[cur] && T[cur][key] !== undefined ? T[cur][key] : T.en[key]); }
+  // The home greeting is picked at random once per page load; the same index is used in every
+  // language, so switching language keeps the same line.
+  const heroPick = Math.floor(Math.random() * T.en.heroes.length);
+
+  function t(key) {
+    if (key === "hero") { const h = (T[cur] && T[cur].heroes) || T.en.heroes; return h[heroPick % h.length]; }
+    return (T[cur] && T[cur][key] !== undefined ? T[cur][key] : T.en[key]);
+  }
 
   // Apply to everything declared in the HTML via data-i18n (text), data-i18n-ph (placeholder),
   // data-i18n-label (aria-label and title).

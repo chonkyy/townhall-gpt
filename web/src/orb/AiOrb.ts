@@ -20,6 +20,10 @@ export interface OrbSettings {
   glw: number; bloom: number; refl: number; fres: number; core: number; spec: number; halo: number;
   hue: number; acc: number; spr: number; film: number; sat: number; vig: number; res: number;
   ca: string; cb: string; cc: string; chl: string; cco: string; cbg: string;
+  /** No background: the canvas is transparent and the orb is drawn with alpha, so it sits on anything
+   *  (even inside a masked or isolated container, where the cbg + mix-blend-mode trick shows a square).
+   *  cbg still picks the look: dark (light on dark) or light (ink on light). Read once, when the orb is created. */
+  clear?: boolean;
 }
 
 /** The saved look from ai-orb.html: light ring on #f3f3f3. */
@@ -67,6 +71,11 @@ const POKE_SPEED = 2.2; // +220 % speed at full energy
 const POKE_GLOW = 0.35; // +35 % glow
 const POKE_WOBBLE = 1.2; // +120 % rim wobble
 const POKE_DECAY = 2.6; // per second
+// keystroke size reaction: a damped spring on the element's scale (positive poke grows it, negative shrinks it)
+const SCALE_K = 180; // stiffness
+const SCALE_DAMP = 14; // damping (ratio ~0.5: a small overshoot, then it settles)
+const SCALE_KICK = 1.15; // velocity added per unit of poke strength
+const SCALE_MIN = -0.08, SCALE_MAX = 0.14; // 0.92x .. 1.14x
 
 const hex2v = (h: string) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255);
 
@@ -104,6 +113,7 @@ export class AiOrb {
   private U: Record<string, WebGLUniformLocation | null> = {};
 
   private S: OrbSettings;
+  private clear: boolean;
   private speaking: boolean;
   private paused: boolean;
   private idleFps: number;
@@ -114,6 +124,9 @@ export class AiOrb {
   private hueT = 0;
   private ease = 0; // 0 idle .. 1 speaking
   private energy = 0; // 0 .. 1, from poke()
+  private scaleX = 0; // scale offset from 1, from poke()
+  private scaleV = 0;
+  private scaleShown = 0;
   private raf = 0;
   private last = 0;
   private lastDraw = 0;
@@ -132,6 +145,7 @@ export class AiOrb {
     injectCss();
     this.host = container;
     this.S = { ...MINE, ...props.settings };
+    this.clear = !!this.S.clear;
     this.speaking = !!props.speaking;
     this.ease = this.speaking ? 1 : 0;
     this.paused = !!props.paused;
@@ -147,7 +161,7 @@ export class AiOrb {
 
     this.cv = document.createElement("canvas");
     this.cv.className = "ai-orb-cv";
-    this.cv.style.background = this.S.cbg;
+    this.cv.style.background = this.clear ? "transparent" : this.S.cbg;
     container.appendChild(this.cv);
 
     this.cv.addEventListener("webglcontextlost", this.onLost);
@@ -174,7 +188,7 @@ export class AiOrb {
     if (this.dead) return;
     if (props.settings) {
       Object.assign(this.S, props.settings);
-      this.cv.style.background = this.S.cbg;
+      this.cv.style.background = this.clear ? "transparent" : this.S.cbg;
       this.uploadStatic();
       this.resize(true); // `res` may have changed
     }
@@ -188,10 +202,12 @@ export class AiOrb {
     this.kick();
   }
 
-  /** A short burst of reaction (e.g. one per keystroke). Strength 0..1; bursts stack up to 1 and fade in about a second. */
+  /** A short burst of reaction (e.g. one per keystroke). Bursts stack up to 1 and fade in about a second.
+   *  The orb also springs bigger (strength > 0, typing) or smaller (strength < 0, deleting); |strength| about 0..1.6. */
   poke(strength = 1) {
     if (this.dead || this.paused) return;
-    this.energy = Math.min(1, this.energy + 0.35 * strength);
+    this.energy = Math.min(1, this.energy + 0.35 * Math.abs(strength));
+    if (!this.reduceMotion.matches) this.scaleV += SCALE_KICK * strength;
     this.kick();
   }
 
@@ -224,8 +240,8 @@ export class AiOrb {
     let gl: WebGLRenderingContext | null = null;
     try {
       gl = (this.gl ?? this.cv.getContext("webgl", {
-        antialias: false, alpha: false, depth: false, stencil: false,
-        premultipliedAlpha: false, preserveDrawingBuffer: false, powerPreference: "low-power",
+        antialias: false, alpha: !!this.S.clear, depth: false, stencil: false,
+        premultipliedAlpha: !!this.S.clear, preserveDrawingBuffer: false, powerPreference: "low-power",
       })) as WebGLRenderingContext | null;
     } catch {
       gl = null;
@@ -264,7 +280,7 @@ export class AiOrb {
     gl.enableVertexAttribArray(a);
     gl.vertexAttribPointer(a, 2, gl.FLOAT, false, 0, 0);
     this.U = {};
-    for (const n of ["uRes", "uT", "uHue", "uOff", "uMode", "uPure", "uGlow", "uSpread"]) this.U[n] = gl.getUniformLocation(prog, n);
+    for (const n of ["uRes", "uT", "uHue", "uOff", "uMode", "uClear", "uPure", "uGlow", "uSpread"]) this.U[n] = gl.getUniformLocation(prog, n);
     for (const [, u] of FLOATS) this.U[u] = gl.getUniformLocation(prog, u);
     for (const [, u] of COLOURS) this.U[u] = gl.getUniformLocation(prog, u);
     this.uploadStatic();
@@ -280,6 +296,7 @@ export class AiOrb {
     const S = this.S;
     gl.uniform1f(this.U.uOff, 0);
     gl.uniform1f(this.U.uMode, S.mode);
+    gl.uniform1f(this.U.uClear, this.clear ? 1 : 0);
     gl.uniform1f(this.U.uPure, S.pure ? 1 : 0);
     gl.uniform1f(this.U.uSpread, Math.round(S.spr));
     for (const [k, u] of FLOATS) gl.uniform1f(this.U[u], S[k] as number);
@@ -328,7 +345,8 @@ export class AiOrb {
     this.raf = requestAnimationFrame(this.frame);
 
     const reduce = this.reduceMotion.matches;
-    const active = this.speaking || this.ease > 0.001 || this.energy > 0.001;
+    const active = this.speaking || this.ease > 0.001 || this.energy > 0.001 ||
+      Math.abs(this.scaleX) > 0.0005 || Math.abs(this.scaleV) > 0.001;
     const fps = reduce ? Math.min(this.idleFps, 20) : active ? 0 : this.idleFps;
     const interval = fps > 0 ? 1000 / fps : 0;
     if (interval && now - this.lastDraw < interval - 2) return; // skip frames while idle
@@ -341,6 +359,7 @@ export class AiOrb {
     this.ease += (target - this.ease) * Math.min(1, dt * EASE_RATE);
     if (Math.abs(target - this.ease) < 0.001) this.ease = target;
     this.energy = this.energy > 0.001 ? this.energy * Math.exp(-dt * POKE_DECAY) : 0;
+    this.stepScale(dt);
 
     const S = this.S;
     const speed = S.spd * (reduce ? 0.25 : 1 + SPEAK_SPEED * this.ease + POKE_SPEED * this.energy);
@@ -357,6 +376,25 @@ export class AiOrb {
       this.resize(false);
     }
   };
+
+  // Integrate the size spring (semi-implicit Euler, 1/120 s steps) and apply it as a CSS transform on the host,
+  // so it costs a compositor update only and also works for the no-WebGL fallback.
+  private stepScale(dt: number) {
+    if (this.scaleX === 0 && this.scaleV === 0) return;
+    for (let left = dt; left > 0; left -= 1 / 120) {
+      const h = Math.min(left, 1 / 120);
+      this.scaleV += (-SCALE_K * this.scaleX - SCALE_DAMP * this.scaleV) * h;
+      this.scaleX += this.scaleV * h;
+      if (this.scaleX > SCALE_MAX) { this.scaleX = SCALE_MAX; this.scaleV = Math.min(0, this.scaleV); }
+      else if (this.scaleX < SCALE_MIN) { this.scaleX = SCALE_MIN; this.scaleV = Math.max(0, this.scaleV); }
+    }
+    if (Math.abs(this.scaleX) < 0.0005 && Math.abs(this.scaleV) < 0.001) { this.scaleX = 0; this.scaleV = 0; }
+    if (this.scaleX === 0) { if (this.scaleShown !== 0) { this.host.style.transform = ""; this.scaleShown = 0; } }
+    else if (Math.abs(this.scaleX - this.scaleShown) > 0.0005) {
+      this.host.style.transform = `scale(${(1 + this.scaleX).toFixed(4)})`;
+      this.scaleShown = this.scaleX;
+    }
+  }
 
   private draw() {
     const gl = this.gl;
@@ -414,7 +452,7 @@ export class AiOrb {
   private updateFallback() {
     const fb = this.fb;
     if (!fb) return;
-    fb.style.background = this.S.cbg;
+    if (!this.clear) fb.style.background = this.S.cbg;
     fb.style.setProperty("--orb-a", this.S.ca);
     fb.style.setProperty("--orb-b", this.S.cb);
     fb.classList.toggle("speaking", this.speaking);

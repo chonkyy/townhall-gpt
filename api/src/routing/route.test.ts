@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { CaseState, Category, CaseLocation } from "../shared/types.js";
-import { isMissing, normalize, resolveLocation, route, type MissingField } from "./route.js";
+import { collectorRef, isMissing, normalize, resolveLocation, resolveStateByName, route, type MissingField } from "./route.js";
 
 const cs = (category: Category, location: CaseLocation = {}, extra: Partial<CaseState> = {}): CaseState =>
   ({ category, location, details: {}, photos: [], stage: "collecting", ...extra });
@@ -136,5 +136,27 @@ describe("location helpers", () => {
     expect(resolveLocation({ state: "WP Kuala Lumpur", area: "anywhere" }).council?.id).toBe("dbkl");
     expect(resolveLocation({ state: "Putrajaya" }).council?.id).toBe("ppj");
     expect(resolveLocation({ state: "Labuan" }).council?.id).toBe("pl");
+  });
+});
+
+describe("SWCorp card", () => {
+  it("rubbish routes to SWCorp with a logo and a map (office row in Melaka, a city search elsewhere)", () => {
+    const jhr = route(cs("rubbish_dumping", { city: "Batu Pahat", state: "Johor" }));
+    if (isMissing(jhr)) throw new Error("missing");
+    expect(jhr.primary.logoUrl).toMatch(/^https:\/\/www\.google\.com\/s2\/favicons/);
+    expect(jhr.primary.mapsUrl).toMatch(/^https:\/\/www\.google\.com\/maps/);
+    expect(jhr.primary.mapsEmbedUrl).toMatch(/output=embed/);
+    expect(jhr.primary.mapsEmbedUrl).toContain("SWCorp%20Johor%20Bahru");
+    const mlk = collectorRef("swcorp", resolveStateByName("Melaka"));
+    expect(mlk?.officeAddress).toMatch(/Melaka/);
+    expect(mlk?.mapsEmbedUrl).toMatch(/output=embed/);
+    const kdh = collectorRef("swcorp", resolveStateByName("Kedah"));
+    expect(kdh?.logoUrl).toBeTruthy();
+    expect(kdh?.mapsEmbedUrl).toContain("SWCorp%20Alor%20Setar");
+    expect(kdh?.contacts.length).toBeGreaterThan(0);
+  });
+  it("a council collector gets the council's own card", () => {
+    expect(collectorRef("mbpj")?.name).toMatch(/Petaling Jaya/);
+    expect(collectorRef("nope")).toBeUndefined();
   });
 });

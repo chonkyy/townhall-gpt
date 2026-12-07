@@ -2,8 +2,8 @@
 // Executors are pure: they take the current CaseState and return the next one plus UI blocks. No AWS calls.
 import type { Tool, ToolConfiguration } from "@aws-sdk/client-bedrock-runtime";
 import type { CaseLocation, CaseState, Category, Council, Lang, LocalInfo, StateInfo, RoutingResult, Schedule, UIBlock, Weekday } from "../shared/types.js";
-import { contains, isMissing, normalize, resolveLocation, route } from "../routing/route.js";
-import { councils, getAgency, schedules } from "../data/index.js";
+import { collectorRef, contains, isMissing, normalize, resolveLocation, route } from "../routing/route.js";
+import { councils, getAgency, schedules, states } from "../data/index.js";
 import { isBlockedChannel } from "../shared/delivery.js";
 
 export const CATEGORIES = [
@@ -351,7 +351,8 @@ function lookupLocalInfo(input: Input, ctx: ToolContext) {
 
   const stateName = state?.name ?? schedule.state;
   const { areaAliases: _a, ...shown } = schedule;
-  const info: LocalInfo = { topic: "waste_schedule", area: schedule.area, ...(loc.city ? { city: loc.city } : {}), state: stateName, schedule: shown };
+  const collectorAgency = collectorRef(schedule.agencyId, state ?? states.find((x) => x.code === schedule!.state));
+  const info: LocalInfo = { topic: "waste_schedule", area: schedule.area, ...(loc.city ? { city: loc.city } : {}), state: stateName, schedule: shown, ...(collectorAgency ? { collectorAgency } : {}) };
   ctx.blocks.push({ type: "info_card", info });
 
   keepPlace(ctx, { ...loc, area: loc.area ?? schedule.area, state: loc.state ?? stateName });

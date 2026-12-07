@@ -47,6 +47,7 @@
     if (view !== "detail") stopPolling();
     if (view !== "detail" && /^\/track\//.test(location.pathname)) history.replaceState(null, "", "/");
     ["home", "reports", "detail", "agency"].forEach((v) => ($("view-" + v).hidden = v !== view));
+    if (view === "home") syncComposer(); // the prompt bar may have been sized while hidden
     document.querySelectorAll(".nav-item").forEach((b) =>
       b.classList.toggle("active", b.dataset.view === view || (view === "detail" && b.dataset.view === "reports")));
     $("sidebar").classList.remove("open");
@@ -79,7 +80,10 @@
   }
   function saveConv() {
     if (!currentConv) return;
-    currentConv.html = $("thread").innerHTML;
+    // Live orbs are not saved (they hold a canvas); placeTailOrb() puts the latest one back after a restore
+    const copy = $("thread").cloneNode(true);
+    copy.querySelectorAll(".tail-orb, .spark.sm").forEach((n) => n.remove());
+    currentConv.html = copy.innerHTML;
     renderLists();
     persist();
   }
@@ -91,6 +95,7 @@
     currentConv = c;
     photos = [];
     $("thread").innerHTML = c.html;
+    placeTailOrb();
     renderAttached();
     $("input").value = "";
     syncComposer();
@@ -104,7 +109,57 @@
   // ---------- Sidebar / lists ----------
   function renderLists() {
     $("recentList").innerHTML = convs.map((c) =>
-      `<button data-conv="${esc(c.id)}" class="${c === currentConv ? "active" : ""}">${esc(c.title)}</button>`).join("");
+      `<div class="conv-row${c === currentConv ? " current" : ""}"><button data-conv="${esc(c.id)}" class="${c === currentConv ? "active" : ""}">${esc(c.title)}</button>` +
+      `<button type="button" class="conv-del" data-del="${esc(c.id)}" aria-label="${esc(tr("delChat"))}" title="${esc(tr("delChat"))}"><svg class="ico"><use href="#i-trash"/></svg></button></div>`).join("");
+  }
+
+  // Delete a previous chat: a centred confirmation dialog over a dimmed, blurred page (like Claude, ChatGPT, Gemini).
+  // Cancel has focus first, so Enter or Escape never deletes by accident.
+  let confirmRun = null, confirmFrom = null;
+  // One confirmation dialog for every destructive action: delete a chat, remove a report from this device
+  function openConfirm(title, body, yes, from, run) {
+    confirmRun = run; confirmFrom = from;
+    $("confirmTitle").textContent = title;
+    $("confirmBody").textContent = body;
+    $("confirmYes").textContent = yes;
+    const ov = $("confirmOverlay");
+    ov.classList.remove("closing");
+    ov.hidden = false;
+    $("confirmNo").focus({ preventScroll: true });
+  }
+  function askDeleteConv(btn) {
+    const c = convs.find((x) => x.id === btn.dataset.del);
+    if (!c) return;
+    openConfirm(tr("delTitle"), tr("delBody").replace("{t}", c.title), tr("del"), btn, () => deleteConv(c.id));
+  }
+  function closeConfirm(doDelete) {
+    const ov = $("confirmOverlay");
+    if (ov.hidden || ov.classList.contains("closing")) return;
+    const run = confirmRun, from = confirmFrom;
+    confirmRun = confirmFrom = null;
+    const done = () => { ov.hidden = true; ov.classList.remove("closing"); };
+    if (reduceMotion()) done();
+    else { ov.classList.add("closing"); setTimeout(done, 200); }
+    if (doDelete && run) run();
+    else if (from && from.isConnected) from.focus({ preventScroll: true });
+  }
+  $("confirmYes").addEventListener("click", () => closeConfirm(true));
+  $("confirmOverlay").addEventListener("click", (e) => { if (e.target.closest("[data-confirm-no]")) closeConfirm(false); });
+  $("confirmOverlay").addEventListener("keydown", (e) => {
+    if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); closeConfirm(false); }
+    else if (e.key === "Tab") { // keep focus inside the dialog
+      e.preventDefault();
+      (document.activeElement === $("confirmNo") ? $("confirmYes") : $("confirmNo")).focus();
+    }
+  });
+  function deleteConv(id) {
+    const c = convs.find((x) => x.id === id);
+    if (!c) return;
+    if (c === currentConv && busy) { toast(tr("wait")); return; }
+    convs = convs.filter((x) => x !== c);
+    if (c === currentConv) resetHome(); // also saves and re-renders
+    else { renderLists(); persist(); }
+    if (!convs.length) setSection("chats", false);
   }
 
   // ---------- Track (My reports): refs in localStorage, GET /api/cases/{ref}, 10 s polling ----------
@@ -114,7 +169,8 @@
   let trackRef = null;
   const loadRefs = () => { try { return JSON.parse(localStorage.getItem(REFS_KEY) || "[]"); } catch (_) { return []; } };
   function saveRef(c) {
-    const item = { ref: c.ref, summary: c.summary, agency: c.routing.primary.name, createdAt: c.createdAt, status: c.status };
+    const p = c.routing.primary;
+    const item = { ref: c.ref, summary: c.summary, agency: p.name, createdAt: c.createdAt, status: c.status, logoUrl: p.logoUrl || "", level: p.level };
     const list = [item].concat(loadRefs().filter((r) => r.ref !== c.ref)).slice(0, 20);
     try { localStorage.setItem(REFS_KEY, JSON.stringify(list)); } catch (_) {}
     renderRecentReports();
@@ -122,7 +178,6 @@
 
   // Recent reports: a short list in the sidebar (with "View all") and small status cards on Home.
   // Both read the same refs as the My reports page and only show reports this browser has filed.
-  const FLOW = ["SUBMITTED", "ROUTED", "RECEIVED", "IN_PROGRESS", "RESOLVED"];
   const LOCALES = { en: "en-MY", ms: "ms-MY", zh: "zh-CN", ta: "ta-MY" };
   const shortDate = (iso) => {
     try { return new Date(iso).toLocaleDateString(LOCALES[I.current()] || "en-MY", { timeZone: "Asia/Kuala_Lumpur", day: "numeric", month: "short" }); }
@@ -131,13 +186,9 @@
   function renderRecentReports() {
     const refs = loadRefs();
     const t = cards.tstrings(I.current());
-    const tone = (s) => "status-" + String(s || "").toLowerCase();
     const card = (r) => {
-      const n = FLOW.indexOf(r.status) + 1; // 0 for a rejected report
-      const steps = FLOW.map((_, i) => `<i class="${i < n ? "on" : ""}"></i>`).join("");
-      const label = r.status === "REJECTED" ? "×" : n + "/" + FLOW.length;
       return `<button type="button" class="rr-card" data-track="${esc(r.ref)}" title="${esc(r.ref)}">
-        <span class="rr-thumb ${tone(r.status)}"><span class="rr-n">${esc(label)}</span><span class="rr-steps">${steps}</span></span>
+        ${cards.statusRing(r.status)}
         <span class="rr-text"><span class="rr-title">${esc(r.summary)}</span><span class="rr-sub dim">${esc(t[r.status] || r.status)} · ${esc(shortDate(r.createdAt))}</span></span>
       </button>`;
     };
@@ -164,15 +215,69 @@
   // Page language: the chosen language. On Auto the My reports list follows the UI (English),
   // and a report's detail page follows the language the report was written in.
   const uiLang = (caseLang) => (lang !== "auto" ? lang : caseLang || I.current());
+  // My reports: Grid/List view (kept in localStorage thgpt.reportsView) and a status chip (this visit only)
+  const VIEW_KEY = "thgpt.reportsView";
+  const reportsView = () => { try { return localStorage.getItem(VIEW_KEY) === "list" ? "list" : "grid"; } catch (_) { return "grid"; } };
+  let reportsFilter = "all";
   function renderReports(message) {
-    $("reports").innerHTML = cards.trackPage(loadRefs(), uiLang(), message || "");
+    const old = $("trackInput"), q = old ? old.value : "";
+    $("reports").innerHTML = cards.trackPage(loadRefs(), uiLang(), message || "", reportsView(), reportsFilter);
+    if (q && !message) { $("trackInput").value = q; }
+    applyReportFilters();
     applyPending();
+  }
+  // Search (keyword, agency, agency type, status in any language, date or ref) and the status chip, together
+  function applyReportFilters() {
+    const root = $("reports"), input = $("trackInput");
+    const items = root.querySelectorAll(".rp-item");
+    if (!items.length) return;
+    const q = input ? input.value : "";
+    const hits = q.trim() ? new Set(matchBy(loadRefs(), reportText, q).map((r) => r.ref)) : null;
+    let shown = 0;
+    items.forEach((el) => {
+      const ref = el.querySelector("[data-track]").dataset.track;
+      const on = (!hits || hits.has(ref)) && (reportsFilter === "all" || el.dataset.group === reportsFilter);
+      el.hidden = !on;
+      if (on) shown++;
+    });
+    const none = root.querySelector(".rp-nomatch");
+    none.hidden = shown > 0;
+    const p = none.querySelector("p");
+    p.textContent = p.dataset.tpl.replace("{q}", q.trim());
+  }
+  function setReportsFilter(f) {
+    reportsFilter = f;
+    $("reports").querySelectorAll("[data-rfilter]").forEach((b) => {
+      const on = b.dataset.rfilter === f;
+      b.classList.toggle("on", on); b.setAttribute("aria-pressed", String(on));
+    });
+    applyReportFilters();
+  }
+  function setReportsView(v) {
+    try { localStorage.setItem(VIEW_KEY, v); } catch (_) {}
+    renderReports();
+    const b = $("reports").querySelector(`[data-rview="${v}"]`);
+    if (b) b.focus({ preventScroll: true });
+  }
+  // "Remove from this device": drops the ref from this browser's list only; the case itself stays with the agency
+  function askRemoveReport(btn) {
+    const r = loadRefs().find((x) => x.ref === btn.dataset.rremove);
+    if (!r) return;
+    const t = cards.tstrings(uiLang());
+    openConfirm(t.removeTitle, t.removeBody.replace("{t}", r.summary).replace("{ref}", r.ref), t.removeYes, btn, () => {
+      const list = loadRefs().filter((x) => x.ref !== r.ref);
+      try { localStorage.setItem(REFS_KEY, JSON.stringify(list)); } catch (_) {}
+      if (reportsFilter !== "all" && !list.some((x) => cards.statusGroup(x.status) === reportsFilter)) reportsFilter = "all";
+      renderRecentReports();
+      renderReports();
+      toast(t.removed);
+    });
   }
   async function openReports() {
     renderReports();
     show("reports");
     // Refresh the statuses of recent refs in the background
-    const refs = loadRefs().slice(0, 8);
+    const refs = loadRefs();
     const fresh = await Promise.all(refs.map((r) => api.getCase(r.ref).catch(() => null)));
     if (!fresh.some(Boolean) || $("view-reports").hidden) return;
     fresh.forEach((c) => { if (c) saveRef(c); });
@@ -252,7 +357,56 @@
     return el;
   }
 
-  const SPARK_DONE = '<svg class="spark sm" aria-hidden="true"><use href="#i-orbmark"/></svg>';
+  // The mini AI orb (the home-screen orb, small), drawn with no background (clear). cbg only picks the dark or light look.
+  const miniOrb = (speaking) => `<ai-orb class="mini-orb"${speaking ? " speaking" : ""} settings='{"clear":true,"cbg":"${document.documentElement.dataset.theme === "light" ? "#ffffff" : "#000000"}"}'></ai-orb>`;
+  // Only the latest reply ends with a (live) mini orb; it moves down as new replies arrive
+  function placeTailOrb() {
+    const thread = $("thread");
+    thread.querySelectorAll(".tail-orb, .msg.bot > .spark.sm").forEach((n) => n.remove());
+    const last = thread.lastElementChild;
+    if (!last || !last.matches(".msg.bot") || last.querySelector(".thinking")) return;
+    last.insertAdjacentHTML("beforeend", `<span class="tail-orb" aria-hidden="true">${miniOrb(false)}</span>`);
+  }
+
+  // ----- Cards appear only when their images are ready -----
+  // preloadCards() fetches and decodes every image in a card's HTML (capped at 3 s, so a slow favicon never blocks).
+  // mountCards() shows a small loader if that is still running, then pops the cards in all at once.
+  function preloadCards(html) {
+    const tpl = document.createElement("template");
+    tpl.innerHTML = html;
+    const loads = Array.from(tpl.content.querySelectorAll("img")).map((im) => new Promise((done) => {
+      const pic = new Image();
+      pic.referrerPolicy = im.referrerPolicy || "";
+      pic.onload = () => (pic.decode ? pic.decode().catch(() => {}) : Promise.resolve()).then(done);
+      pic.onerror = done;
+      pic.src = im.getAttribute("src");
+    }));
+    return Promise.race([Promise.all(loads), wait(3000)]);
+  }
+  async function mountCards(el, html, ready) {
+    if (!html) return;
+    ready = ready || preloadCards(html);
+    let loader = null;
+    const settled = await Promise.race([ready.then(() => true), wait(30).then(() => false)]);
+    if (!settled) {
+      loader = document.createElement("div");
+      loader.className = "cards-loading";
+      loader.setAttribute("role", "status");
+      loader.setAttribute("aria-label", tr("think"));
+      // The home-screen orb, mini and "speaking" (livelier) while the card's images load; removing it frees its WebGL context
+      loader.innerHTML = miniOrb(true);
+      el.appendChild(loader);
+      scrollEnd();
+      await Promise.all([ready, wait(reduceMotion() ? 0 : 420)]); // long enough to read as a deliberate beat
+    }
+    const box = document.createElement("div");
+    box.className = "cards" + (reduceMotion() ? "" : " pop-in");
+    box.innerHTML = html.replace(/ loading="lazy"/g, ""); // already in the cache: show them now
+    if (loader) loader.replaceWith(box); else el.appendChild(box);
+    scrollEnd();
+    // Drop the class once the motion is over, so a chat restored from saved HTML does not replay it
+    if (box.classList.contains("pop-in")) setTimeout(() => { box.classList.remove("pop-in"); saveConv(); }, 1400);
+  }
   const scrollEnd = () => { $("thread").scrollTop = $("thread").scrollHeight; };
 
   // Minimal, safe markdown for model replies: escape first, then **bold** and "- " bullets.
@@ -273,10 +427,19 @@
 
   // Assistant reply that streams in word by word, then renders as formatted text.
   // Cards from the API's blocks go above (emergency) and below (agency, confirm) the reply.
-  async function say(text, extra) {
-    const before = (extra && extra.before) || "", after = (extra && extra.after) || "";
-    const el = addMsg("bot", before + '<div class="reply streaming"></div>');
-    const box = el.querySelector(".reply");
+  // When a reply comes with cards, its closing question goes BELOW the cards, so the user sees
+  // what they need to answer last instead of losing it above a big card. Splits off the last
+  // paragraph from its first question sentence onward ("…? …"); no question = nothing moves.
+  function splitAsk(text) {
+    const paras = text.split(/\n+/);
+    const last = paras[paras.length - 1] || "";
+    if (!/[?？]/.test(last) || /^\s*([-*•]|\d+\.)\s/.test(last)) return { lead: text, ask: "" };
+    const sentences = last.match(/[^.!?。！？]+[.!?。！？]*["')\]]*\s*/g) || [last];
+    const i = sentences.findIndex((x) => /[?？]/.test(x));
+    const lead = paras.slice(0, -1).concat(sentences.slice(0, i).join("").trim()).filter((x) => x.trim()).join("\n");
+    return { lead, ask: sentences.slice(i).join("").trim() };
+  }
+  async function stream(box, text) {
     const words = text.split(" ");
     const step = reduceMotion() ? 0 : 28;
     if (step) {
@@ -288,8 +451,20 @@
     }
     box.classList.remove("streaming");
     box.innerHTML = md(text);
-    if (after) el.insertAdjacentHTML("beforeend", '<div class="cards">' + after + "</div>");
-    el.insertAdjacentHTML("beforeend", SPARK_DONE);
+  }
+  async function say(text, extra) {
+    const before = (extra && extra.before) || "", after = (extra && extra.after) || "";
+    const ready = after ? preloadCards(after) : null; // images load while the reply streams in
+    // The confirm card's reply is an instruction ("check the card and tap Submit"): all of it goes below
+    const { lead, ask } = !after ? { lead: text, ask: "" } : after.includes('class="card confirm-card"') ? { lead: "", ask: text } : splitAsk(text);
+    const el = addMsg("bot", before + (lead ? '<div class="reply streaming"></div>' : ""));
+    if (lead) await stream(el.querySelector(".reply"), lead);
+    if (after) await mountCards(el, after, ready);
+    if (ask) {
+      el.insertAdjacentHTML("beforeend", '<div class="reply reply-ask streaming"></div>');
+      await stream(el.lastElementChild, ask);
+    }
+    placeTailOrb();
     scrollEnd();
     saveConv();
     return el;
@@ -299,7 +474,9 @@
   function addLoading() {
     const el = document.createElement("div");
     el.className = "msg bot";
-    el.innerHTML = '<div class="thinking" role="status"><svg class="spark" aria-hidden="true"><use href="#i-orbmark"/></svg><span class="think-label"></span></div>';
+    $("thread").querySelectorAll(".tail-orb").forEach((n) => n.remove());
+    // The home-screen orb, mini and "speaking" while the API works (el.stop() removes it, which frees its WebGL context)
+    el.innerHTML = `<div class="thinking" role="status"><span class="think-orb" aria-hidden="true">${miniOrb(true)}</span><span class="think-label"></span></div>`;
     $("thread").appendChild(el);
     scrollEnd();
     const label = el.querySelector(".think-label");
@@ -325,6 +502,7 @@
       loader.stop();
       busy = false;
       addMsg("bot", `<p class="dim">${esc(tr("error"))}</p><div class="chips inline"><button class="chip" data-retry="1">${esc(tr("retry"))}</button></div>`);
+      placeTailOrb();
       if (voiceMode && run === voiceRun) { await speak(tr("error")); listen(run); }
       return;
     }
@@ -401,7 +579,8 @@
     conv.title = (c.summary.length > 40 ? c.summary.slice(0, 40) + "..." : c.summary) + " · " + c.ref;
     saveRef(c);
     if (currentConv === conv) {
-      el.insertAdjacentHTML("beforeend", '<div class="cards">' + cards.submittedCard(c, L) + "</div>" + SPARK_DONE);
+      await mountCards(el, cards.submittedCard(c, L));
+      placeTailOrb();
       scrollEnd();
       saveConv();
     } else persist();
@@ -465,9 +644,19 @@
 
   // ---------- Wiring ----------
   // Demo openers from design.md §10 (scenarios A, B, C and the backup), shown in the UI language
-  const suggestions = () => I.T[I.current()].sug;
+  // One list in mixed languages whatever the UI language, to show people they can write the way they talk:
+  // English, Manglish, Malay, Chinese, Tamil (same five demo scenarios as before)
+  const SUGGESTIONS = [
+    "There's a huge pothole on Jalan SS2/24 near the SS2 morning market in PJ",
+    "When does the lori sampah come to Taman Tun Dr Ismail?",
+    "Tiada air di rumah saya di Bayan Lepas sejak pukul 6 pagi tadi",
+    "Jalan Tun Razak 的路灯坏了一个星期了，晚上很暗",
+    "சமையல் எண்ணெய் கட்டுப்பாட்டு விலைக்கு மேல் விற்கப்படுகிறது", // kept short: one line, so its hover pill is no wider than the others
+  ];
+  const suggestions = () => SUGGESTIONS;
   function renderChips() {
-    $("chips").innerHTML = suggestions().map((s, i) => `<button class="chip" data-sug="${i}">${esc(s)}</button>`).join("");
+    const LANGS = ["en", "ms", "ms", "zh", "ta"]; // lang attribute per chip: right fonts and screen-reader voice
+    $("chips").innerHTML = suggestions().map((s, i) => `<button class="chip" data-sug="${i}" lang="${LANGS[i]}">${esc(s)}</button>`).join("");
   }
 
   // ----- Language -----
@@ -482,11 +671,75 @@
     if (!$("view-agency").hidden) renderAgency();
     if (!$("view-reports").hidden) renderReports();
     setCollapsedLabel();
+    syncTools();
     $("menuBtn").title = tr("openSidebar");
     syncVoiceUI();
     if (sOpen) renderSearch();
     updatePromptSearch();
   }
+  // ----- Corner tools: theme and language buttons (top left of the main area) -----
+  // Theme: light or dark only; the icon shows the current one (sun / moon). theme.ts does the switch (window.THTheme).
+  const setTip = (btn, text) => { btn.setAttribute("aria-label", text); btn.title = text; };
+  const themeNow = () => (document.documentElement.dataset.theme === "light" ? "light" : "dark");
+  function syncTools() {
+    const t = themeNow();
+    $("themeBtn").querySelector("use").setAttribute("href", t === "light" ? "#i-sun" : "#i-moon");
+    setTip($("themeBtn"), tr("theme") + ": " + tr(t === "light" ? "themeLight" : "themeDark"));
+    let name = "";
+    $("langMenu").querySelectorAll("[data-lang]").forEach((b) => {
+      const on = b.dataset.lang === lang;
+      b.setAttribute("aria-checked", String(on));
+      if (on) name = b.textContent.trim();
+    });
+    setTip($("langBtn"), tr("language") + ": " + name);
+  }
+  // The icon turns over as it changes
+  const replay = (el, cls) => { el.classList.remove(cls); void el.offsetWidth; el.classList.add(cls); };
+  $("themeBtn").addEventListener("click", () => { if (window.THTheme) window.THTheme.toggle($("themeBtn")); });
+  document.addEventListener("themechange", () => { syncTools(); replay($("themeBtn"), "flip"); });
+  // Language menu: slides down from the button (open) and folds back up into it (close)
+  const langMenu = $("langMenu");
+  const langOpen = () => !langMenu.hidden && !langMenu.classList.contains("closing");
+  function toggleLangMenu(open) {
+    if (open === langOpen()) return;
+    $("langBtn").setAttribute("aria-expanded", String(open));
+    if (open) {
+      langMenu.classList.remove("closing");
+      langMenu.hidden = false;
+      replay(langMenu, "opening");
+      const cur = langMenu.querySelector('[aria-checked="true"]');
+      if (cur) cur.focus({ preventScroll: true });
+    } else if (reduceMotion()) langMenu.hidden = true;
+    else {
+      langMenu.classList.remove("opening");
+      langMenu.classList.add("closing");
+      langMenu.addEventListener("animationend", function done(e) {
+        if (e.target !== langMenu) return;
+        langMenu.removeEventListener("animationend", done);
+        if (langMenu.classList.contains("closing")) { langMenu.hidden = true; langMenu.classList.remove("closing"); }
+      });
+    }
+  }
+  $("langBtn").addEventListener("click", (e) => { e.stopPropagation(); toggleLangMenu(!langOpen()); });
+  langMenu.addEventListener("click", (e) => {
+    const b = e.target.closest("[data-lang]");
+    if (!b) return;
+    e.stopPropagation();
+    const sel = $("langSelect");
+    if (sel.value !== b.dataset.lang) { sel.value = b.dataset.lang; sel.dispatchEvent(new Event("change")); }
+    toggleLangMenu(false);
+    $("langBtn").focus({ preventScroll: true });
+  });
+  langMenu.addEventListener("keydown", (e) => {
+    const items = Array.from(langMenu.querySelectorAll("[data-lang]"));
+    const i = items.indexOf(document.activeElement);
+    if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+      e.preventDefault();
+      items[(i + (e.key === "ArrowDown" ? 1 : items.length - 1)) % items.length].focus();
+    } else if (e.key === "Escape") { e.stopPropagation(); toggleLangMenu(false); $("langBtn").focus(); }
+  });
+  document.addEventListener("click", (e) => { if (langOpen() && !e.target.closest(".lang-pick")) toggleLangMenu(false); });
+
   $("langSelect").addEventListener("change", (e) => {
     lang = e.target.value;
     try { localStorage.setItem(LANG_KEY, lang); } catch (_) {}
@@ -508,6 +761,9 @@
     $("voiceBtn").hidden = has && !voiceMode;
     // Measure the natural height. scrollHeight rounds down, which at fractional zoom levels
     // made the box 1px too short, so a scrollbar appeared and pushed the placeholder out of view.
+    // Hidden (another view is showing): nothing to measure. Measuring then gave 0, which squashed the box to its
+    // padding and cut the placeholder in half. show("home") measures again once the bar is visible.
+    if (!input.getClientRects().length) { input.style.height = ""; return; }
     input.style.height = "auto";
     const natural = Math.max(input.scrollHeight, Math.ceil(input.getBoundingClientRect().height));
     input.style.height = Math.min(natural, 140) + "px";
@@ -697,6 +953,7 @@
   const KL = "Asia/Kuala_Lumpur";
   function reportText(r) {
     const parts = [r.summary, r.ref, r.agency, String(r.status || "").replace(/_/g, " ")];
+    if (r.level) ["en", "ms", "zh", "ta"].forEach((l) => parts.push(cards.strings(l)[r.level] || ""));
     ["en", "ms", "zh", "ta"].forEach((l) => parts.push(cards.tstrings(l)[r.status] || ""));
     const d = new Date(r.createdAt);
     if (!isNaN(d)) {
@@ -873,18 +1130,87 @@
     return r;
   }
 
-  // Dictation: speech becomes editable text, nothing is sent
-  function stopDictation() {
-    if (listening && listening.kind === "dictate") listening.rec.stop();
-    $("dictateBtn").classList.remove("on");
+  // ----- Mic level meter: the dictation waveform and the voice-mode orb both read it -----
+  // A second mic stream next to SpeechRecognition (Chrome allows both, one permission prompt). null if refused.
+  async function openMeter() {
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return null;
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
+      const ctx = new (window.AudioContext || window.webkitAudioContext)();
+      const an = ctx.createAnalyser();
+      an.fftSize = 1024;
+      ctx.createMediaStreamSource(stream).connect(an);
+      const buf = new Float32Array(an.fftSize);
+      return {
+        // 0..1 (room noise ~0, normal speech ~0.3..0.8)
+        level() {
+          an.getFloatTimeDomainData(buf);
+          let s = 0;
+          for (let i = 0; i < buf.length; i++) s += buf[i] * buf[i];
+          return Math.max(0, Math.min(1, Math.sqrt(Math.sqrt(s / buf.length)) * 2.2 - 0.14));
+        },
+        close() { stream.getTracks().forEach((t) => t.stop()); ctx.close().catch(() => {}); },
+      };
+    } catch (_) { return null; }
   }
-  $("dictateBtn").addEventListener("click", () => {
-    if (listening && listening.kind === "dictate") return stopDictation();
-    if (voiceMode) return;
+
+  // ----- Dictation: speech becomes editable text, nothing is sent. A live waveform runs along the bar,
+  // with a stop button at the right end; the text appears in the box when you stop. -----
+  let dict = null; // { rec, meter, raf, levels, last }
+  function stopDictation() {
+    if (!dict) return;
+    const d = dict;
+    dict = null;
+    try { d.rec.stop(); } catch (_) {}
+    if (listening && listening.rec === d.rec) listening = null;
+    cancelAnimationFrame(d.raf);
+    if (d.meter) d.meter.close();
+    d.closed = true;
+    $("dictateBtn").classList.remove("on");
+    $("composer").classList.remove("dict-on");
+    $("dictBar").hidden = true;
+    syncComposer();
+    input.focus();
+  }
+  // Bars scroll in from the right edge, one every 45 ms; before any sound there is a faint dotted line
+  function drawWave(d) {
+    const cv = $("dictWave"), g = cv.getContext("2d");
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    const w = cv.clientWidth, h = cv.clientHeight;
+    if (!w || !h) return;
+    if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); }
+    const now = performance.now(), STEP = 5, BW = 2.5, EVERY = 45;
+    if (now - d.last >= EVERY) {
+      d.last = now;
+      d.levels.push(d.meter ? d.meter.level() : 0);
+      if (d.levels.length > 600) d.levels.shift();
+    }
+    const shift = reduceMotion() ? 0 : Math.min(1, (now - d.last) / EVERY) * STEP;
+    g.setTransform(dpr, 0, 0, dpr, 0, 0);
+    g.clearRect(0, 0, w, h);
+    g.fillStyle = d.color;
+    const n = Math.ceil(w / STEP) + 1;
+    for (let i = 0; i < n; i++) {
+      const lv = d.levels[d.levels.length - 1 - i];
+      const x = w - BW - i * STEP - shift;
+      if (x < -BW) break;
+      const bh = lv === undefined ? 2.5 : Math.max(2.5, lv * h * 0.92);
+      g.globalAlpha = lv === undefined ? 0.28 : 0.55 + Math.min(0.45, lv);
+      // fade the oldest bars out at the left end
+      g.globalAlpha *= Math.min(1, x / 40);
+      g.beginPath();
+      g.roundRect ? g.roundRect(x, (h - bh) / 2, BW, bh, BW / 2) : g.rect(x, (h - bh) / 2, BW, bh);
+      g.fill();
+    }
+    g.globalAlpha = 1;
+  }
+  function startDictation() {
+    if (voiceMode || dict) return;
     const rec = makeRecognizer(true);
     if (!rec) return;
     const base = input.value ? input.value.trim() + " " : "";
     let finalText = "";
+    const d = { rec, meter: null, raf: 0, levels: [], last: 0, closed: false, color: "" };
     rec.onresult = (e) => {
       let interim = "";
       for (let i = e.resultIndex; i < e.results.length; i++) {
@@ -892,45 +1218,168 @@
         if (e.results[i].isFinal) finalText += t; else interim += t;
       }
       input.value = base + finalText + interim;
-      syncComposer();
+      if (!d.closed) syncChips(); else syncComposer();
     };
     rec.onerror = (e) => { if (e.error !== "no-speech" && e.error !== "aborted") toast(tr("dictErr") + e.error); };
-    rec.onend = () => { listening = null; $("dictateBtn").classList.remove("on"); input.focus(); };
+    rec.onend = () => { if (dict === d) stopDictation(); }; // Chrome ends by itself after a long silence
+    dict = d;
     listening = { kind: "dictate", rec };
     $("dictateBtn").classList.add("on");
-    rec.start();
-  });
+    $("composer").classList.add("dict-on");
+    $("dictBar").hidden = false;
+    d.color = getComputedStyle($("dictWave")).color;
+    const loop = () => { if (d.closed) return; drawWave(d); d.raf = requestAnimationFrame(loop); };
+    d.raf = requestAnimationFrame(loop);
+    openMeter().then((m) => { if (d.closed) { if (m) m.close(); } else d.meter = m; });
+    try { rec.start(); } catch (_) { stopDictation(); }
+    $("dictStop").focus({ preventScroll: true });
+  }
+  $("dictateBtn").addEventListener("click", () => (dict ? stopDictation() : startDictation()));
+  $("dictStop").addEventListener("click", stopDictation);
 
-  // ----- Voice conversation: you talk, TownhallGPT talks back, then it listens again -----
-  let voiceState = "listening";
-  function setVoiceState(state, text) {
+  // ----- Voice conversation: you talk, TownHallGPT talks back, then it listens again -----
+  // The prompt bar shrinks into a tap-to-speak mic, an X to its right ends the session, and the orb grows
+  // into a big avatar above it that reacts to your voice (mic level) and pulses while it speaks.
+  let voiceState = "listening", voicePaused = false, voiceMeter = null, voiceLoop = 0, stopSpeaking = null, stageTimer = 0;
+  const avatar = () => $("voiceAvatarBox").querySelector("ai-orb");
+  function setVoiceState(state, caption) {
     voiceState = state;
     $("voiceOrb").dataset.state = state;
-    $("voiceState").textContent = text || tr(state);
+    $("voiceStage").dataset.state = state;
+    $("voiceState").textContent = tr(state);
+    if (caption !== undefined) $("voiceCaption").textContent = caption;
+    const a = avatar();
+    if (a) a.speaking = state === "speaking";
   }
 
-  function syncVoiceUI() {
+  // The big orb springs out of wherever the orb was (the home hero orb or the chat's mini orb)
+  function growAvatar(src) {
+    if (reduceMotion()) return;
+    const box = $("voiceAvatarBox"), end = box.getBoundingClientRect();
+    if (!end.width) return;
+    const from = src && src.width
+      ? `translate(${src.left + src.width / 2 - (end.left + end.width / 2)}px, ${src.top + src.height / 2 - (end.top + end.height / 2)}px) scale(${src.width / end.width})`
+      : "translateY(60px) scale(.35)";
+    box.animate([{ transform: from, opacity: src ? 1 : 0 }, { transform: "none", opacity: 1 }],
+      { duration: 760, easing: "cubic-bezier(.2, .9, .25, 1.12)" });
+  }
+
+  function syncVoiceUI(src, bar) {
     const on = voiceMode;
     $("composer").classList.toggle("voice-on", on);
+    $("main").classList.toggle("voice-live", on);
     $("voiceCenter").hidden = !on;
-    $("voiceIcon").setAttribute("href", on ? "#i-x" : "#i-wave");
-    const label = on ? tr("endVoice") : tr("voice");
-    $("voiceBtn").setAttribute("aria-label", label);
-    $("voiceBtn").title = label;
-    $("voiceBtn").classList.toggle("on", on);
-    if (on) $("voiceState").textContent = tr(voiceState);
+    $("voiceEnd").hidden = !on;
+    const stage = $("voiceStage"), box = $("voiceAvatarBox");
+    clearTimeout(stageTimer);
+    if (on) {
+      stage.hidden = false;
+      stage.classList.remove("leaving");
+      if (!avatar()) {
+        const bg = document.documentElement.dataset.theme === "light" ? "#ffffff" : "#000000";
+        // drawn with no background (like the chat's mini orbs), so the stage can fade and scale without a square showing
+        box.innerHTML = `<ai-orb class="mini-orb voice-avatar" label="TownHallGPT" settings='{"clear":true,"cbg":"${bg}"}'></ai-orb>`;
+        growAvatar(src);
+      }
+      $("voiceState").textContent = tr(voiceState);
+    } else {
+      stage.classList.add("leaving");
+      // removing the orb frees its WebGL context
+      stageTimer = setTimeout(() => { stage.hidden = true; stage.classList.remove("leaving"); box.innerHTML = ""; $("voiceCaption").textContent = ""; }, reduceMotion() ? 0 : 340);
+      // the textarea was measured while the bar was still a circle: measure again once it has grown back
+      setTimeout(() => { if (!voiceMode) syncComposer(); }, 700);
+    }
     syncComposer();
+    morphBar(bar);
   }
 
+  // ----- The bar morph (pill ⇄ mic circle). The real composer switches shape at once and stays invisible
+  // (.morphing) while a contentless copy of its glass flies from the old shape to the new one. Only that one fixed,
+  // empty element changes size each frame, so nothing else reflows and no blur is re-rendered. -----
+  let morphAnim = null;
+  function snapBar(withContent) {
+    const comp = $("composer");
+    const rect = comp.getBoundingClientRect();
+    let clone = null;
+    if (withContent) {
+      clone = comp.querySelector(".composer-row").cloneNode(true);
+      clone.querySelectorAll("[id]").forEach((n) => n.removeAttribute("id"));
+      const ta = clone.querySelector("textarea");
+      if (ta) { ta.value = input.value; ta.style.height = input.style.height; }
+    }
+    return { rect, clone, radius: comp.classList.contains("voice-on") ? rect.height / 2 : 22 };
+  }
+  function morphBar(from) {
+    if (morphAnim) morphAnim.finish();
+    const comp = $("composer");
+    if (reduceMotion() || !from || !from.rect.width) return;
+    const to = comp.getBoundingClientRect();
+    if (!to.width) return;
+    const toRadius = comp.classList.contains("voice-on") ? to.height / 2 : 22;
+    const g = document.createElement("div");
+    g.className = "composer-ghost";
+    g.setAttribute("aria-hidden", "true");
+    if (from.clone) {
+      const w = document.createElement("div");
+      w.className = "ghost-content";
+      w.style.width = from.rect.width + "px";
+      w.appendChild(from.clone);
+      g.appendChild(w);
+      w.animate([{ opacity: 1, filter: "blur(0)" }, { opacity: 0, filter: "blur(4px)" }], { duration: 200, easing: "ease-out", fill: "forwards" });
+    }
+    document.body.appendChild(g);
+    comp.classList.add("morphing");
+    const box = (r, rad) => ({ left: r.left + "px", top: r.top + "px", width: r.width + "px", height: r.height + "px", borderRadius: rad + "px" });
+    const anim = g.animate([box(from.rect, from.radius), box(to, toRadius)], { duration: 580, easing: "cubic-bezier(.22, 1, .36, 1)", fill: "forwards" });
+    morphAnim = anim;
+    const done = () => {
+      g.remove();
+      comp.classList.remove("morphing");
+      if (morphAnim === anim) morphAnim = null;
+      // back to the full bar: its contents fade in
+      if (!comp.classList.contains("voice-on")) comp.querySelector(".composer-row").animate([{ opacity: 0 }, { opacity: 1 }], { duration: 180, easing: "ease-out" });
+    };
+    anim.onfinish = done;
+    anim.oncancel = done;
+  }
+
+  // ~11 times a second: listening → the orb (and the mic button's ring) follow your voice; speaking → it pulses
+  function runVoiceLoop() {
+    let last = 0;
+    const tick = (now) => {
+      if (!voiceMode) return;
+      voiceLoop = requestAnimationFrame(tick);
+      if (now - last < 90) return;
+      last = now;
+      const a = avatar();
+      let lv = 0;
+      if (voiceState === "listening" && voiceMeter) {
+        lv = voiceMeter.level();
+        if (lv > 0.06 && a && a.poke) a.poke(lv * 0.8);
+      } else if (voiceState === "speaking" && a && a.poke) a.poke(0.2 + Math.random() * 0.4);
+      $("voiceCenter").style.setProperty("--lv", lv.toFixed(3));
+    };
+    voiceLoop = requestAnimationFrame(tick);
+  }
+
+  // Best voice for the language: exact locale over same language, and the browser's natural-sounding cloud voices
+  // (Edge "… Online (Natural)", Chrome "Google …") over the robotic local ones
   function pickVoice(code) {
     const voices = canSpeak ? speechSynthesis.getVoices() : [];
     const base = code.split("-")[0];
-    return voices.find((v) => v.lang.replace("_", "-") === code) ||
-      voices.find((v) => v.lang.toLowerCase().startsWith(base)) || null;
+    const score = (v) => {
+      const l = v.lang.replace("_", "-");
+      const langScore = l === code ? 2 : l.toLowerCase().startsWith(base) ? 1 : 0;
+      if (!langScore) return 0;
+      return langScore * 10 + (/natural|neural/i.test(v.name) ? 4 : /online|google/i.test(v.name) ? 3 : 0);
+    };
+    let best = null, top = 0;
+    voices.forEach((v) => { const sc = score(v); if (sc > top) { top = sc; best = v; } });
+    return best;
   }
 
-  // Speak text and resolve when finished. Long text is split into sentences because
-  // Chrome stops long utterances after about 15 seconds without firing "end".
+  // Speak text and resolve when finished (or cut off by tapping the mic). Long text is split into sentences
+  // because Chrome stops long utterances after about 15 seconds without firing "end".
   function speak(text) {
     return new Promise((resolve) => {
       if (!canSpeak || !text.trim()) return resolve();
@@ -945,14 +1394,17 @@
         if (p.trim()) chunks.push(p);
       });
       let left = chunks.length, done = false;
-      const finish = () => { if (!done) { done = true; clearTimeout(guard); resolve(); } };
+      const finish = () => { if (!done) { done = true; clearTimeout(guard); if (stopSpeaking === cut) stopSpeaking = null; resolve(); } };
+      const cut = () => { speechSynthesis.cancel(); finish(); };
+      stopSpeaking = cut;
       // Safety net in case the browser never fires "end"
       const guard = setTimeout(finish, 4000 + text.length * 120);
-      setVoiceState("speaking");
+      if (voiceMode) setVoiceState("speaking", chunks[0] ? chunks[0].trim() : "");
       chunks.forEach((c) => {
         const u = new SpeechSynthesisUtterance(c.trim());
         u.lang = code;
         if (voice) u.voice = voice;
+        u.onstart = () => { if (!done && voiceMode && run === voiceRun) setVoiceState("speaking", c.trim()); };
         u.onend = u.onerror = () => { if (--left <= 0 || run !== voiceRun) finish(); };
         speechSynthesis.speak(u);
       });
@@ -961,6 +1413,7 @@
 
   function listen(run) {
     if (!voiceMode || run !== voiceRun || busy) return;
+    if (voicePaused) return setVoiceState("paused", "");
     const rec = makeRecognizer(false);
     if (!rec) return stopVoice();
     let heard = "", fatal = false;
@@ -974,24 +1427,47 @@
     };
     rec.onend = () => {
       if (listening && listening.rec === rec) listening = null;
-      if (fatal || !voiceMode || run !== voiceRun) return;
+      if (fatal || !voiceMode || run !== voiceRun || voicePaused) return;
       if (heard.trim()) handleText(heard.trim());
       else setTimeout(() => listen(run), 150); // nothing heard (or language changed): keep listening
     };
     listening = { kind: "voice", rec };
-    setVoiceState("listening");
+    setVoiceState("listening", "");
     try { rec.start(); } catch (_) { setTimeout(() => listen(run), 300); }
   }
+
+  // Tap the mic: while it speaks → cut it off and listen; while listening → pause; while paused → listen again
+  $("voiceCenter").addEventListener("click", () => {
+    if (!voiceMode) return;
+    if (voiceState === "speaking") { if (stopSpeaking) stopSpeaking(); return; }
+    if (voiceState === "listening") {
+      voicePaused = true;
+      if (listening && listening.kind === "voice") { const r = listening.rec; listening = null; try { r.abort(); } catch (_) {} }
+      return setVoiceState("paused", "");
+    }
+    if (voiceState === "paused") { voicePaused = false; listen(voiceRun); }
+  });
 
   async function startVoice() {
     if (!SR) return toast(tr("noVoice"));
     stopDictation();
     hidePromptSearch();
+    // where the orb is now, so the big one can grow out of it
+    const srcEl = $("main").dataset.mode === "home" ? document.querySelector("#heroLogo .hero-orb") : document.querySelector("#thread .tail-orb ai-orb");
+    const src = srcEl && srcEl.getClientRects().length ? srcEl.getBoundingClientRect() : null;
+    const bar = snapBar(true);
+    // Some browsers (e.g. Chromium on Linux without speech-dispatcher) have no voices: speaking then does nothing, so say so
+    if (!canSpeak || !speechSynthesis.getVoices().length) toast(tr("noTts"));
     voiceMode = true;
+    voicePaused = false;
     const run = ++voiceRun;
-    syncVoiceUI();
+    if (!currentConv) $("main").dataset.mode = "chat";
+    setVoiceState(busy ? "thinking" : "listening", "");
+    syncVoiceUI(src, bar);
+    runVoiceLoop();
+    openMeter().then((m) => { if (voiceMode && run === voiceRun) voiceMeter = m; else if (m) m.close(); });
+    $("voiceCenter").focus({ preventScroll: true });
     if (!currentConv) {
-      $("main").dataset.mode = "chat";
       addMsg("bot", esc(tr("listenOpen")));
       await speak(tr("listenOpen"));
     }
@@ -999,16 +1475,29 @@
   }
 
   function stopVoice() {
+    const bar = voiceMode ? snapBar(false) : null;
     voiceRun++;
     voiceMode = false;
+    voicePaused = false;
+    stopSpeaking = null;
     if (canSpeak) speechSynthesis.cancel();
     if (listening && listening.kind === "voice") { try { listening.rec.abort(); } catch (_) {} listening = null; }
+    cancelAnimationFrame(voiceLoop);
+    if (voiceMeter) { voiceMeter.close(); voiceMeter = null; }
     setVoiceState("listening");
-    syncVoiceUI();
+    syncVoiceUI(null, bar);
+    if (document.activeElement === $("voiceCenter") || document.activeElement === $("voiceEnd")) input.focus({ preventScroll: true });
   }
   if (canSpeak) speechSynthesis.getVoices(); // warm up the voice list (loads async in Chrome)
 
   $("voiceBtn").addEventListener("click", () => (voiceMode ? stopVoice() : startVoice()));
+  $("voiceEnd").addEventListener("click", stopVoice);
+  // Esc stops dictation or ends voice mode (overlays such as search handle their own Esc first)
+  document.addEventListener("keydown", (e) => {
+    if (e.key !== "Escape" || e.defaultPrevented || sOpen) return;
+    if (dict) stopDictation();
+    else if (voiceMode && !document.querySelector(".confirm-overlay:not([hidden])")) stopVoice();
+  });
   $("menuBtn").addEventListener("click", () => {
     if (window.matchMedia("(max-width: 800px)").matches) $("sidebar").classList.add("open");
     else setCollapsed(false);
@@ -1106,7 +1595,7 @@
     } else if (e.key === "Enter") { e.preventDefault(); runSearchItem(sSel); }
   });
 
-  // ----- Sidebar sections: Recent Reports / Recent Chats, each in its own glass container, closed on load -----
+  // ----- Sidebar sections: Recent Reports (open on load) / Previous Chats (closed), each in its own glass container -----
   // Opening works like the + menu (Figma riff "ai-dock"), downward: the container's body grows from 0 with the same
   // spring (450ms open, 360ms close), uncovering the list like a wipe, a divider fades in and the rows settle in.
   const SECTIONS = { reports: "sideReports", chats: "recentList" };
@@ -1134,7 +1623,23 @@
     };
     secAnim[name] = requestAnimationFrame(step);
   }
-  const toggleSection = (name) => setSection(name, !isSectionOpen(name));
+  // Nothing inside: refuse to open with a short side-to-side shake, like a declined Apple Pay
+  function refuse(el) {
+    if (!el) return;
+    el.classList.remove("refuse");
+    void el.offsetWidth; // restart the animation on repeated taps
+    el.classList.add("refuse");
+    el.addEventListener("animationend", () => el.classList.remove("refuse"), { once: true });
+    try { if (navigator.vibrate) navigator.vibrate([20, 40, 20]); } catch (_) {}
+  }
+  const toggleSection = (name) => {
+    const list = $(SECTIONS[name]);
+    if (!isSectionOpen(name) && list && !list.children.length) {
+      refuse(document.querySelector('[data-section="' + name + '"]').closest(".side-dock"));
+      return;
+    }
+    setSection(name, !isSectionOpen(name));
+  };
   // A search that lights up something inside a minimized section opens it (without changing the saved choice)
   function openSectionsFor(els) {
     els.forEach((el) => {
@@ -1161,7 +1666,14 @@
     if (isMobile()) sidebar.classList.remove("open");
     else setCollapsed(!sidebar.classList.contains("collapsed"));
   });
-  try { if (localStorage.getItem("sidebarCollapsed") === "1" && !isMobile()) setCollapsed(true); } catch (_) {}
+  try {
+    // Closed by default (the home orb and the voice avatar then sit dead centre); stays open once the user opens it
+    if (localStorage.getItem("sidebarCollapsed") !== "0" && !isMobile()) {
+      sidebar.classList.add("instant"); // restore without playing the close animation
+      setCollapsed(true);
+      requestAnimationFrame(() => requestAnimationFrame(() => sidebar.classList.remove("instant")));
+    }
+  } catch (_) {}
   document.addEventListener("click", (e) => {
     const t = e.target.closest("button");
     if (!t) return;
@@ -1177,6 +1689,9 @@
     }
     else if (t.dataset.submit) submitCase(t.closest(".confirm-card"));
     else if (t.dataset.track) openTrack(t.dataset.track);
+    else if (t.dataset.rfilter) setReportsFilter(t.dataset.rfilter);
+    else if (t.dataset.rview) setReportsView(t.dataset.rview);
+    else if (t.dataset.rremove) askRemoveReport(t);
     else if (t.dataset.copy) {
       const done = () => toast(t.dataset.copied || "Copied");
       if (navigator.clipboard) navigator.clipboard.writeText(t.dataset.copy).then(done, () => toast(t.dataset.copy));
@@ -1185,6 +1700,7 @@
     else if (t.dataset.edit) { input.focus(); toast(cards.strings(cardLang()).editHint); }
     else if (t.dataset.say) { input.value = t.dataset.say; $("composer").requestSubmit(); }
     else if (t.dataset.conv) openConv(t.dataset.conv);
+    else if (t.dataset.del) askDeleteConv(t);
     else if (t.dataset.rm) { photos.splice(+t.dataset.rm, 1); renderAttached(); }
     else if (t.dataset.sug) { input.value = suggestions()[t.dataset.sug]; $("composer").requestSubmit(); }
     else if (t.dataset.view === "home") resetHome();
@@ -1195,8 +1711,11 @@
   document.addEventListener("submit", (e) => {
     if (e.target.id !== "trackForm") return;
     e.preventDefault();
-    openTrack($("trackInput").value);
+    const q = $("trackInput").value;
+    if (REF_RE.test(q.trim().toUpperCase())) openTrack(q);
+    else applyReportFilters();
   });
+  document.addEventListener("input", (e) => { if (e.target.id === "trackInput") applyReportFilters(); });
 
   // Mirror typed values into the value attribute so threads restored from innerHTML keep them
   $("thread").addEventListener("input", (e) => {
@@ -1218,7 +1737,7 @@
       lit.style.setProperty("--my", (py - r.top).toFixed(1) + "px");
     };
     document.addEventListener("pointermove", (e) => {
-      const el = e.target.closest && e.target.closest(".composer, .rr-card");
+      const el = e.target.closest && e.target.closest(".composer, .rr-card, .rp-card");
       if (lit && lit !== el) clearLight();
       if (!el) return;
       lit = el; px = e.clientX; py = e.clientY;

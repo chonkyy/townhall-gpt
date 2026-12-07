@@ -103,6 +103,8 @@ export interface LocalInfo {
   topic: "waste_schedule";
   area: string; city?: string; state: string;
   schedule: Omit<Schedule, "areaAliases">;   // collector "" = an unnamed local council
+  /** Who collects / takes missed-collection reports: logo, contacts and office map (from the data files). */
+  collectorAgency?: AgencyRef;
 }
 
 export interface ChatResponse {

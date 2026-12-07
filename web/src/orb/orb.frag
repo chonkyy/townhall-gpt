@@ -3,7 +3,7 @@ precision highp float;
 #else
 precision mediump float;
 #endif
-uniform vec2 uRes;uniform float uT,uHue,uOff,uMode;
+uniform vec2 uRes;uniform float uT,uHue,uOff,uMode,uClear;
 uniform float uGlow,uSwirl,uSize,uThick,uWobble,uBloom,uFilm,uFres,uCore,uSpec,uHalo,uSat,uDetail,uVig,uRefl,uAccent,uSpread,uCflow;
 uniform vec3 uA,uB,uC,uHL,uCoreC,uBg;
 uniform float uPure;
@@ -203,8 +203,17 @@ void main(){
   vec3 ink=col/max(al,1e-3);
   ink=mix(ink,ink*ink,.45)*.92;
   float chroma=(al-min(col.r,min(col.g,col.b)))/max(al,1e-3);
-  vec3 onLight=mix(uBg,ink,smoothstep(0.,.85,al)*mix(.15,1.,smoothstep(.08,.4,chroma)));
+  float inkA=smoothstep(0.,.85,al)*mix(.15,1.,smoothstep(.08,.4,chroma));
+  vec3 onLight=mix(uBg,ink,inkA);
   float bgL=dot(uBg,vec3(.299,.587,.114));
+  // Clear (no background): the same two looks as premultiplied colour + alpha, so the page shows through.
+  // Dark: the light itself, alpha = its brightest channel (close to the screen blend). Light: ink at inkA (exactly onLight).
+  if(uClear>.5){
+    vec4 o=mix(vec4(col,al),vec4(ink*inkA,inkA),smoothstep(.3,.7,bgL));
+    o.rgb=clamp(o.rgb+(h(vec3(gl_FragCoord.xy,t))-.5)/255.,0.,o.a);
+    gl_FragColor=o;
+    return;
+  }
   col=mix(onDark,onLight,smoothstep(.3,.7,bgL));
   col+=(h(vec3(gl_FragCoord.xy,t))-.5)/255.;
   gl_FragColor=vec4(max(col,0.),1.);
