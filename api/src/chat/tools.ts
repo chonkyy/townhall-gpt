@@ -106,7 +106,7 @@ TOOLS.push({
   toolSpec: {
     name: "lookup_local_info",
     description:
-      "Call for an information question (not a complaint), such as when the garbage truck comes, once you know the area or taman (and the city or state if the area name alone could be anywhere). Use topic waste_schedule for rubbish, recycling or bulky-waste collection; other for anything else. If found, the app shows the user an info card with the sample schedule. If not found, the result tells you what to do. If the result lists missing details, ask for them one at a time.",
+      "Call for an information question (not a complaint), such as when the garbage truck comes, as soon as the user has named an area, taman, section or town, even without a city or state: the system knows where many areas are and tells you if it needs the state. Use topic waste_schedule for rubbish, recycling or bulky-waste collection; other for anything else. If found, the app shows the user an info card with the sample schedule. If not found, the result tells you what to do. If the result lists missing details, ask for them one at a time.",
     inputSchema: {
       json: {
         type: "object",
@@ -117,7 +117,7 @@ TOOLS.push({
           city: str("City or town, e.g. Kuala Lumpur, Petaling Jaya, George Town"),
           state: str("State or federal territory, e.g. Kuala Lumpur, Selangor, Penang"),
         },
-        required: ["topic"],
+        required: ["topic", "lang"],
       },
     },
   },
@@ -289,6 +289,7 @@ function lookupLocalInfo(input: Input, ctx: ToolContext) {
   for (const f of ["state", "city", "area"] as const) { const v = text(input[f], f); if (v) loc[f] = v; }
 
   const demoData = "Answer with plausible sample information for this place, labelled '(demo data)' in the user's language, and name the body that would normally provide it. Never invent phone numbers, emails or websites.";
+  if (lang) ctx.caseState = { ...ctx.caseState, lang };   // the info card follows the user's language
   if (topic === "other") return { found: false, next: demoData };
   if (!loc.area && !loc.city) return { found: false, missing: ["area"], next: "Ask which area or taman they live in." };
 
@@ -312,7 +313,7 @@ function lookupLocalInfo(input: Input, ctx: ToolContext) {
   // Keep the place for a follow-up report ("Report a missed collection"), unless a case is already under way.
   const cs = ctx.caseState;
   if (!cs.category || cs.stage === "submitted") {
-    ctx.caseState = { ...cs, ...(lang ? { lang } : {}), location: { ...loc, area: loc.area ?? schedule.area, state: loc.state ?? stateName } };
+    ctx.caseState = { ...cs, location: { ...loc, area: loc.area ?? schedule.area, state: loc.state ?? stateName } };
   }
 
   const reportTo = schedule.agencyId === "swcorp" ? getAgency("swcorp").shortName : councilName ?? schedule.collector;

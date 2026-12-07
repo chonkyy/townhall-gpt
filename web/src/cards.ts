@@ -293,7 +293,7 @@ export function infoCard(info: LocalInfo, lang?: string): string {
       ${row(t.collector, sc.collector)}
     </dl>
     <p class="dim small">${esc(t.note)}</p>
-    <div class="chips inline"><button type="button" class="chip" data-say="${esc(fill(t.say, { place }))}">${esc(t.report)}</button></div>
+    <button type="button" class="btn primary" data-say="${esc(fill(t.say, { place }))}">${esc(t.report)}</button>
   </div>`;
 }
 

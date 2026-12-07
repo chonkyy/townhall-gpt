@@ -194,7 +194,7 @@ describe("lookup_local_info", () => {
     expect(runTool("lookup_local_info", { topic: "waste_schedule", state: "Selangor" }, ctx()).result.missing).toEqual(["area"]);
     expect(runTool("lookup_local_info", { topic: "waste_schedule", area: "Taman Melati" }, ctx()).result.missing).toEqual(["state"]);
     expect(runTool("lookup_local_info", { topic: "other", area: "TTDI" }, ctx()).result.found).toBe(false);
-    expect(runTool("lookup_local_info", { area: "TTDI" }, ctx()).isError).toBe(true);
+    expect(runTool("lookup_local_info", { area: "TTDI", lang: "en" }, ctx()).isError).toBe(true);
   });
 
   it("does not move the location of a case already under way", () => {
