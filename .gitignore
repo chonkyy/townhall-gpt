@@ -7,3 +7,13 @@ cdk.out/
 .DS_Store
 *.docx
 infra/cdk-outputs.json
+
+# Local design reference footage (personal phone recordings; the cropped stills in frames/ are fine to commit)
+docs/riff28-reference/*.mp4
+# Screenshots written by the UI checks
+scripts/ui-checks/*.png
+scripts/ui-checks/package-lock.json
+
+# Each person keeps their own Claude Code notes locally (shared frontend notes: see docs/handoff-kiro-session.md)
+CLAUDE.md
+CLAUDE.local.md

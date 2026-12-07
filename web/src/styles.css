@@ -426,3 +426,192 @@ a.chip.contact:hover .ck { color: var(--accent-soft); }
   border: 1px solid var(--muted-line); background: var(--bg); color: var(--text); resize: vertical; }
 .respond-form .btn { border: 0; cursor: pointer; font: inherit; font-weight: 500; }
 .respond-form .btn:disabled { opacity: .6; cursor: default; }
+
+/* Recent Reports in the sidebar: compact cards with a status box, then "View all" */
+.recent-reports { display: flex; flex-direction: column; gap: 6px; padding: 0 2px; }
+.rr-viewall { text-align: left; padding: 8px 12px; border-radius: 10px; color: var(--dim); font-size: 13.5px; }
+.rr-viewall:hover { background: var(--panel-hover); }
+.side-empty { padding: 6px 12px; font-size: 13px; }
+.rr-card { display: flex; align-items: center; gap: 10px; width: 100%; text-align: left; background: var(--side); border: 1px solid #2E2E2E; border-radius: 14px; padding: 6px; min-width: 0; transition: background .15s, border-color .15s; }
+.rr-card:hover { background: var(--panel); border-color: #444; }
+.rr-thumb { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; flex: 0 0 48px; width: 48px; height: 48px; border-radius: 10px; padding: 6px; background: #2E2E33; }
+.rr-n { font-size: 14px; font-weight: 600; line-height: 1; color: var(--white); }
+.rr-steps { display: flex; gap: 2px; width: 100%; }
+.rr-steps i { flex: 1; height: 3px; border-radius: 2px; background: rgba(255, 255, 255, .18); }
+.rr-steps i.on { background: var(--accent-soft); }
+.rr-text { display: flex; flex-direction: column; min-width: 0; flex: 1; line-height: 1.35; }
+.rr-title { font-size: 13px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rr-sub { font-size: 11.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rr-thumb.status-submitted { background: #3A3A44; }
+.rr-thumb.status-routed { background: #2B3C52; }
+.rr-thumb.status-received { background: #2A4540; }
+.rr-thumb.status-in_progress { background: #54402B; }
+.rr-thumb.status-resolved { background: #2B4A34; }
+.rr-thumb.status-rejected { background: #512C2C; }
+/* Home can scroll on short windows */
+.main[data-mode="home"] #view-home { overflow-y: auto; }
+
+/* Prompt-bar guide: an orange pill blinks 3 times behind the text, then stays solid (cleared by a click or Esc) */
+.guide-hl { position: relative; isolation: isolate; animation: guide-text 2.1s linear forwards; }
+.guide-hl::before { content: ""; position: absolute; inset: 0; z-index: -1; border-radius: 12px; background: var(--accent); opacity: 0; pointer-events: none; animation: guide-pill 2.1s linear forwards; }
+.guide-hl.hl-pill::before { inset: -3px -10px; border-radius: 999px; }
+.rr-card.guide-hl::before { inset: -2px; border-radius: 16px; }
+.report-item.guide-hl::before { border-radius: 16px; }
+.guide-hl .dim { animation: guide-dim 2.1s linear forwards; }
+.guide-hl .mini-steps i { background: rgba(25, 25, 25, .25); }
+.guide-hl .mini-steps i.on { background: rgba(25, 25, 25, .8); }
+@keyframes guide-pill {
+  0% { opacity: 0; box-shadow: none; }
+  14.3% { opacity: 1; box-shadow: 0 0 16px rgba(224, 154, 124, .7); }
+  28.6% { opacity: 0; box-shadow: none; }
+  42.9% { opacity: 1; box-shadow: 0 0 16px rgba(224, 154, 124, .7); }
+  57.1% { opacity: 0; box-shadow: none; }
+  71.4% { opacity: 1; box-shadow: 0 0 16px rgba(224, 154, 124, .7); }
+  85.7% { opacity: 0; box-shadow: none; }
+  100% { opacity: 1; box-shadow: none; }
+}
+@keyframes guide-text {
+  0% { color: var(--text); } 14.3% { color: var(--on-accent); } 28.6% { color: var(--text); }
+  42.9% { color: var(--on-accent); } 57.1% { color: var(--text); } 71.4% { color: var(--on-accent); }
+  85.7% { color: var(--text); } 100% { color: var(--on-accent); }
+}
+@keyframes guide-dim {
+  0% { color: var(--dim); } 14.3% { color: rgba(25, 25, 25, .72); } 28.6% { color: var(--dim); }
+  42.9% { color: rgba(25, 25, 25, .72); } 57.1% { color: var(--dim); } 71.4% { color: rgba(25, 25, 25, .72); }
+  85.7% { color: var(--dim); } 100% { color: rgba(25, 25, 25, .72); }
+}
+/* Already lit (re-rendered list, or reduced motion): show the solid end state with no blinking */
+.guide-hl.hl-still, .guide-hl.hl-still .dim { animation: none; }
+.guide-hl.hl-still { color: var(--on-accent); }
+.guide-hl.hl-still .dim { color: rgba(25, 25, 25, .72); }
+.guide-hl.hl-still::before { animation: none; opacity: 1; }
+/* The blink is a plain fade (under 2 flashes a second, no movement), so it also plays with reduced motion on */
+
+/* Sidebar section headers are buttons with a dropdown chevron: click to minimize or open the list */
+.side-head { display: flex; align-items: center; justify-content: flex-start; gap: 4px; width: 100%; text-align: left; cursor: pointer; }
+.side-head:hover { color: var(--text); }
+.side-head .chev { width: 14px; height: 14px; flex-shrink: 0; transition: transform .15s ease; }
+.side-head.closed .chev { transform: rotate(-90deg); }
+.lang-box { margin-top: auto; }
+
+/* ===== Liquid glass =====
+   Look: translucent fill, bright top edge, gradient rim, soft inner glow, over a soft ambient background.
+   Cost control: only floating panels that sit over other content (dropdown, + menu, toast, search) get a live
+   backdrop blur. The prompt bar, report cards and the New button sit on a static background, so they get the same
+   look from gradients and shadows alone, with no per-frame blur. Nothing animates blur or the shadows. */
+:root {
+  --glass-fill: linear-gradient(145deg, rgba(255, 255, 255, .12), rgba(255, 255, 255, .035) 55%, rgba(255, 255, 255, .075));
+  --glass-fill-hover: linear-gradient(145deg, rgba(255, 255, 255, .18), rgba(255, 255, 255, .06) 55%, rgba(255, 255, 255, .11));
+  --glass-edge: inset 0 1px 0 rgba(255, 255, 255, .28), inset 0 -1px 0 rgba(255, 255, 255, .04), inset 0 0 22px rgba(255, 255, 255, .035);
+  --glass-drop: 0 10px 30px rgba(0, 0, 0, .36);
+  --glass-blur: blur(18px) saturate(170%);
+  --glass-rim: linear-gradient(155deg, rgba(255, 255, 255, .55), rgba(255, 255, 255, .06) 30%, rgba(255, 255, 255, .03) 70%, rgba(255, 255, 255, .28));
+}
+
+/* Something soft for the glass to pick up. Static, so it costs nothing to repaint. */
+.main {
+  background:
+    radial-gradient(55% 45% at 88% -5%, rgba(207, 123, 89, .20), transparent 70%),
+    radial-gradient(50% 45% at 0% 105%, rgba(92, 124, 175, .17), transparent 70%),
+    radial-gradient(40% 35% at 50% 42%, rgba(255, 255, 255, .025), transparent 70%),
+    var(--bg);
+}
+
+/* Glass on a static background: no blur needed */
+.composer, .rr-card {
+  background: var(--glass-fill), rgba(48, 48, 48, .5);
+  border-color: rgba(255, 255, 255, .10);
+  box-shadow: var(--glass-edge), var(--glass-drop);
+}
+.rr-card { position: relative; }
+.rr-card:hover { background: var(--glass-fill-hover), rgba(60, 60, 60, .55); border-color: rgba(255, 255, 255, .2); }
+.composer:focus-within { border-color: rgba(255, 255, 255, .3); box-shadow: var(--glass-edge), 0 0 0 3px rgba(207, 123, 89, .16), var(--glass-drop); }
+.nav-item.active { background: var(--glass-fill), rgba(255, 255, 255, .035); box-shadow: var(--glass-edge); }
+.nav-item:hover:not(.active) { background: var(--glass-fill), rgba(255, 255, 255, .02); }
+
+/* Floating panels over content: live blur */
+.prompt-search, .menu, .search-modal, .toast.show {
+  background: var(--glass-fill), rgba(36, 36, 36, .62);
+  border-color: rgba(255, 255, 255, .10);
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
+  box-shadow: var(--glass-edge), 0 18px 48px rgba(0, 0, 0, .45);
+}
+.search-modal { background: var(--glass-fill), rgba(30, 30, 30, .7); -webkit-backdrop-filter: blur(26px) saturate(170%); backdrop-filter: blur(26px) saturate(170%); }
+.sitem.sel, .sitem:hover, .menu-item:hover, .menu-item:focus { background: rgba(255, 255, 255, .10); }
+
+/* Gradient rim: a 1px ring masked out of a gradient */
+.composer::after, .rr-card::after, .search-modal::after, .toast.show::after {
+  content: ""; position: absolute; inset: 0; border-radius: inherit; padding: 1px; pointer-events: none;
+  background: var(--glass-rim);
+  -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+  mask-composite: exclude;
+}
+
+/* No backdrop-filter support: keep the panels readable with an opaque fill */
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .prompt-search, .menu, .toast.show { background: #2F2F2F; }
+  .search-modal { background: #2B2B2B; }
+}
+/* "Transparency effects" off in the OS (prefers-reduced-transparency): keep the glass look (rim, highlights,
+   gradient fill) but drop the live blur and use an opaque base, so text never sits on see-through panels */
+@media (prefers-reduced-transparency: reduce) {
+  .prompt-search, .menu, .toast.show { background: var(--glass-fill), #2F2F2F; -webkit-backdrop-filter: none; backdrop-filter: none; }
+  .search-modal { background: var(--glass-fill), #2B2B2B; -webkit-backdrop-filter: none; backdrop-filter: none; }
+}
+/* Increased contrast: plain solid panels with strong borders */
+@media (prefers-contrast: more) {
+  .composer, .rr-card { background: var(--panel); }
+  .prompt-search, .menu, .toast.show { background: #2F2F2F; -webkit-backdrop-filter: none; backdrop-filter: none; }
+  .search-modal { background: #2B2B2B; -webkit-backdrop-filter: none; backdrop-filter: none; }
+  .composer::after, .rr-card::after, .search-modal::after, .toast.show::after { display: none; }
+  .main { background: var(--bg); }
+  .composer, .rr-card, .prompt-search, .menu, .search-modal { border-color: #8A8A8A; }
+}
+
+/* ===== Liquid glass motion =====
+   1. Springy easing (overshoot, then settle) from a damped spring, as in Apple's fluid animations
+   2. Press squish: controls compress while pressed and spring back
+   3. Panels pop open from the control that opened them
+   4. A light that follows the pointer across the prompt bar and report cards (set from app.js via --mx / --my) */
+:root { --spring: cubic-bezier(.2, .9, .25, 1.25); }
+@supports (transition-timing-function: linear(0, 1)) {
+  :root { --spring: linear(0, 0.023, 0.084, 0.171, 0.275, 0.386, 0.498, 0.605, 0.705, 0.794, 0.871, 0.936, 0.988, 1.028, 1.058, 1.078, 1.089, 1.094, 1.094, 1.09, 1.082, 1.073, 1.063, 1.052, 1.042, 1.032, 1.023, 1.015, 1.008, 1.003, 0.999, 0.996, 0.993, 0.992, 1); }
+}
+
+/* 2. Press squish. Quick in, springy out. Small scale changes, so it stays on with reduced motion. */
+.icon-btn, .send, .btn, .chip, .nav-item, .rr-viewall { transition: transform .55s var(--spring), background-color .15s; }
+.rr-card { transition: transform .55s var(--spring), background .15s, border-color .15s; }
+.icon-btn:active, .send:active { transform: scale(.88); transition-duration: .1s; transition-timing-function: ease-out; }
+.btn:active, .chip:active { transform: scale(.95); transition-duration: .1s; transition-timing-function: ease-out; }
+.nav-item:active, .rr-viewall:active { transform: scale(.97); transition-duration: .1s; transition-timing-function: ease-out; }
+.rr-card:active { transform: scale(.96); transition: transform .1s ease-out, background .15s, border-color .15s; }
+
+/* 3. Panels pop open: rise or drop a few pixels, grow from 95%, overshoot, settle */
+@keyframes glass-pop { from { opacity: 0; transform: translateY(var(--pop-y, 8px)) scale(.95); } to { opacity: 1; transform: none; } }
+@keyframes glass-fade { from { opacity: 0; } to { opacity: 1; } }
+.prompt-search { --pop-y: -8px; transform-origin: 50% 0; }
+.main[data-mode="chat"] .prompt-search { --pop-y: 8px; transform-origin: 50% 100%; }
+.menu { --pop-y: 8px; transform-origin: 0 100%; }
+.prompt-search:not([hidden]), .menu:not([hidden]) { animation: glass-pop .55s var(--spring) both; }
+.toast { transition: transform .6s var(--spring), opacity .3s; }
+@media (prefers-reduced-motion: reduce) {
+  .prompt-search:not([hidden]), .menu:not([hidden]) { animation: glass-fade .2s ease-out both; }
+}
+
+/* 4. Pointer light: soft glow inside the glass plus a bright spot travelling along the rim */
+:root {
+  --glass-light: radial-gradient(180px circle at var(--mx, -300px) var(--my, -300px), rgba(255, 255, 255, .13), transparent 65%);
+  --glass-rim-follow: radial-gradient(120px circle at var(--mx, -300px) var(--my, -300px), rgba(255, 255, 255, .95), transparent 70%);
+}
+.composer, .rr-card { background: var(--glass-light), var(--glass-fill), rgba(48, 48, 48, .5); }
+.rr-card:hover { background: var(--glass-light), var(--glass-fill-hover), rgba(60, 60, 60, .55); }
+.composer::after, .rr-card::after { background: var(--glass-rim-follow), var(--glass-rim); }
+
+/* Keep the increased-contrast fallback winning over the rules above */
+@media (prefers-contrast: more) {
+  .composer, .rr-card, .rr-card:hover { background: var(--panel); }
+  .composer::after, .rr-card::after { display: none; }
+}

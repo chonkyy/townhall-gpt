@@ -117,12 +117,56 @@
     const item = { ref: c.ref, summary: c.summary, agency: c.routing.primary.name, createdAt: c.createdAt, status: c.status };
     const list = [item].concat(loadRefs().filter((r) => r.ref !== c.ref)).slice(0, 20);
     try { localStorage.setItem(REFS_KEY, JSON.stringify(list)); } catch (_) {}
+    renderRecentReports();
   }
+
+  // Recent reports: a short list in the sidebar (with "View all") and small status cards on Home.
+  // Both read the same refs as the My reports page and only show reports this browser has filed.
+  const FLOW = ["SUBMITTED", "ROUTED", "RECEIVED", "IN_PROGRESS", "RESOLVED"];
+  const LOCALES = { en: "en-MY", ms: "ms-MY", zh: "zh-CN", ta: "ta-MY" };
+  const shortDate = (iso) => {
+    try { return new Date(iso).toLocaleDateString(LOCALES[I.current()] || "en-MY", { timeZone: "Asia/Kuala_Lumpur", day: "numeric", month: "short" }); }
+    catch (_) { return ""; }
+  };
+  function renderRecentReports() {
+    const refs = loadRefs();
+    const t = cards.tstrings(I.current());
+    const tone = (s) => "status-" + String(s || "").toLowerCase();
+    const card = (r) => {
+      const n = FLOW.indexOf(r.status) + 1; // 0 for a rejected report
+      const steps = FLOW.map((_, i) => `<i class="${i < n ? "on" : ""}"></i>`).join("");
+      const label = r.status === "REJECTED" ? "×" : n + "/" + FLOW.length;
+      return `<button type="button" class="rr-card" data-track="${esc(r.ref)}" title="${esc(r.ref)}">
+        <span class="rr-thumb ${tone(r.status)}"><span class="rr-n">${esc(label)}</span><span class="rr-steps">${steps}</span></span>
+        <span class="rr-text"><span class="rr-title">${esc(r.summary)}</span><span class="rr-sub dim">${esc(t[r.status] || r.status)} · ${esc(shortDate(r.createdAt))}</span></span>
+      </button>`;
+    };
+    $("sideReports").innerHTML = (refs.length ? refs.slice(0, 3).map(card).join("") : `<div class="side-empty dim">${esc(tr("noReportsMini"))}</div>`) +
+      `<button type="button" class="rr-viewall" data-view="reports">${esc(tr("viewAll"))}</button>`;
+  }
+  // Pull fresh statuses for the shown reports without reordering the list
+  async function refreshRecent() {
+    const shown = loadRefs().slice(0, 3);
+    if (!shown.length) return;
+    const fresh = await Promise.all(shown.map((r) => api.getCase(r.ref).catch(() => null)));
+    const list = loadRefs();
+    let changed = false;
+    fresh.forEach((c) => {
+      const item = c && list.find((r) => r.ref === c.ref);
+      if (item && item.status !== c.status) { item.status = c.status; changed = true; }
+    });
+    if (!changed) return;
+    try { localStorage.setItem(REFS_KEY, JSON.stringify(list)); } catch (_) {}
+    renderRecentReports();
+  }
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) refreshRecent(); });
+
   // Page language: the chosen language. On Auto the My reports list follows the UI (English),
   // and a report's detail page follows the language the report was written in.
   const uiLang = (caseLang) => (lang !== "auto" ? lang : caseLang || I.current());
   function renderReports(message) {
     $("reports").innerHTML = cards.trackPage(loadRefs(), uiLang(), message || "");
+    applyPending();
   }
   async function openReports() {
     renderReports();
@@ -136,6 +180,7 @@
     const order = refs.map((r) => r.ref);
     const list = loadRefs().sort((a, b) => (order.indexOf(a.ref) + 1 || 99) - (order.indexOf(b.ref) + 1 || 99));
     try { localStorage.setItem(REFS_KEY, JSON.stringify(list)); } catch (_) {}
+    renderRecentReports();
     if (!$("view-reports").hidden && !$("trackInput").value) renderReports();
   }
   function stopPolling() { clearTimeout(pollTimer); pollTimer = null; trackRef = null; }
@@ -370,6 +415,7 @@
 
   async function handleText(text) {
     if (busy) return;
+    if (tryGuide(text)) return;
     // A typed "yes" while a confirm card is pending submits it instead of going to the model
     const pending = currentConv && currentConv.caseState.stage === "confirming" && pendingConfirm();
     if (pending && cards.isYes(text) && !photos.length) {
@@ -432,6 +478,7 @@
     I.apply(lang);
     renderChips();
     renderLists();
+    renderRecentReports();
     if (!$("view-agency").hidden) renderAgency();
     if (!$("view-reports").hidden) renderReports();
     setCollapsedLabel();
@@ -471,11 +518,12 @@
         e.preventDefault();
         if (!psItems.length) return;
         psSel = (psSel + (e.key === "ArrowDown" ? 1 : -1) + psItems.length) % psItems.length;
+        psMoved = true;
         renderPromptSearch();
         return;
       }
       if (e.key === "Escape") { e.preventDefault(); input.value = ""; syncComposer(); hidePromptSearch(); return; }
-      if (e.key === "Enter" && !e.shiftKey && psItems.length) { e.preventDefault(); runPromptItem(psSel); return; }
+      if (e.key === "Enter" && !e.shiftKey && psMoved && psItems.length) { e.preventDefault(); runPromptItem(psSel); return; }
     }
     if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); $("composer").requestSubmit(); }
   });
@@ -538,7 +586,7 @@
     if (!e.target.closest(".plus-wrap")) toggleMenu(false);
     if (!e.target.closest("#promptSearch") && !e.target.closest("#composer")) hidePromptSearch();
   });
-  document.addEventListener("keydown", (e) => { if (e.key === "Escape") toggleMenu(false); });
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape") { toggleMenu(false); clearGuide(); pendingRefs = new Set(); } });
   $("files").addEventListener("change", (e) => {
     const list = Array.from(e.target.files);
     e.target.value = "";
@@ -548,8 +596,143 @@
 
   // ----- Search from the prompt bar -----
   // Typing "search <words>" (or "search (words)", "cari", "搜索", "தேடு") shows matches under the bar.
-  const SEARCH_RE = /^\s*(search|cari|搜索|查找|தேடு)(?=$|[\s:：(（])\s*[:：]?\s*[(（]?\s*(.*?)\s*[)）]?\s*$/i;
-  let psItems = [], psSel = 0;
+  let psItems = [], psSel = 0, psMoved = false;
+
+  // ----- Prompt-bar guide -----
+  // "search pothole", "where is my report", "show me 7 Dec" light up the matching spot on screen:
+  // an orange pill blinks three times behind the text, then stays solid until the next click or Esc.
+  // Words like "search" always run a search. Softer openers ("where is", "show me", "find") only count
+  // when something matches, so a normal complaint such as "show me when the rubbish truck comes" still goes to the chat.
+  const GUIDE_WORDS = [
+    ["search for", true], ["search", true], ["cari", true], ["搜索", true], ["தேடு", true],
+    ["where can i find", false], ["where do i find", false], ["where is", false], ["where are", false], ["where's", false], ["where’s", false],
+    ["show me", false], ["show", false], ["find", false], ["carian", false], ["di mana", false], ["dimana", false],
+    ["tunjukkan", false], ["tunjuk", false], ["papar", false], ["查找", false], ["在哪里", false], ["在哪", false],
+    ["哪里是", false], ["哪里", false], ["显示", false], ["எங்கே", false], ["காட்டு", false], ["காண்பி", false]
+  ].sort((a, b) => b[0].length - a[0].length);
+
+  function parseGuide(text) {
+    const t = String(text).trim().replace(/\s+/g, " ");
+    const low = t.toLowerCase();
+    for (const [w, explicit] of GUIDE_WORDS) {
+      if (!low.startsWith(w)) continue;
+      const rest = t.slice(w.length);
+      if (/[a-z]$/.test(w) && rest && !/^[\s:：(（"“'‘]/.test(rest)) continue; // whole words only
+      const q = rest.replace(/^[\s:：(（"“'‘]+/, "").replace(/[\s)）"”'’?？.。!！]+$/, "");
+      return { explicit, q };
+    }
+    return null;
+  }
+
+  const norm = (s) => String(s || "").toLowerCase().normalize("NFKD").replace(/[\u0300-\u036f]/g, "");
+  const STOP = new Set(["the", "a", "an", "my", "me", "of", "about", "for", "to", "report", "reports", "recent", "latest", "all", "any",
+    "laporan", "saya", "terkini", "semua", "tentang", "untuk", "yang", "புகார்", "புகார்கள்", "என்", "சமீபத்திய"].map(norm));
+  const guideTokens = (q) => norm(q).replace(/最近的|最近|我的|报告|的/g, " ").split(/[\s,，、]+/).filter((w) => w && !STOP.has(w));
+
+  // Everything a user might type to describe a report: words, reference, agency, status in all four
+  // languages, and the date written several ways (7 Dec, December 7, 07/12/2026, 2026-12-07, today, yesterday)
+  const KL = "Asia/Kuala_Lumpur";
+  function reportText(r) {
+    const parts = [r.summary, r.ref, r.agency, String(r.status || "").replace(/_/g, " ")];
+    ["en", "ms", "zh", "ta"].forEach((l) => parts.push(cards.tstrings(l)[r.status] || ""));
+    const d = new Date(r.createdAt);
+    if (!isNaN(d)) {
+      const f = (loc, o) => { try { return d.toLocaleDateString(loc, Object.assign({ timeZone: KL }, o)); } catch (_) { return ""; } };
+      ["en-MY", "ms-MY", "zh-CN", "ta-MY"].forEach((loc) => parts.push(
+        f(loc, { day: "numeric", month: "short" }), f(loc, { day: "numeric", month: "long" }), f(loc, { day: "numeric", month: "numeric", year: "numeric" })));
+      parts.push(f("en-US", { month: "short", day: "numeric" }), f("en-US", { month: "long", day: "numeric" }), f("en-US", { weekday: "long" }),
+        f("en-CA", { year: "numeric", month: "2-digit", day: "2-digit" }), f("en-GB", { day: "2-digit", month: "2-digit", year: "numeric" }));
+      const day = (x) => x.toLocaleDateString("en-CA", { timeZone: KL });
+      const ago = Math.round((Date.parse(day(new Date())) - Date.parse(day(d))) / 864e5);
+      if (ago === 0) parts.push("today", "hari ini", "今天", "இன்று");
+      if (ago === 1) parts.push("yesterday", "semalam", "昨天", "நேற்று");
+    }
+    return norm(parts.join(" | "));
+  }
+  const chatText = (cv) => norm(cv.title + " " + (cv.messages || []).map((m) => m.text).join(" "));
+  // Whole phrase first ("7 dec"), then every keyword anywhere ("street light razak")
+  function matchBy(list, textOf, q) {
+    const phrase = norm(q).trim(), toks = guideTokens(q);
+    let hit = phrase ? list.filter((x) => textOf(x).includes(phrase)) : [];
+    if (!hit.length && toks.length) hit = list.filter((x) => { const h = textOf(x); return toks.every((w) => h.includes(w)); });
+    return hit;
+  }
+
+  let pendingRefs = new Set(), pendingFresh = false; // matches older than the sidebar list: lit again inside View all
+  function clearGuide() { document.querySelectorAll(".guide-hl").forEach((el) => el.classList.remove("guide-hl", "hl-still")); }
+  function lightUp(els, still) {
+    clearGuide();
+    const list = els.filter(Boolean);
+    void document.body.offsetWidth; // lets the same element blink again
+    list.forEach((el) => { el.classList.add("guide-hl"); if (still) el.classList.add("hl-still"); });
+    if (list[0]) list[0].scrollIntoView({ block: "nearest", behavior: reduceMotion() ? "auto" : "smooth" });
+  }
+  const trackEls = (root, refs) => Array.from(root.querySelectorAll("[data-track]")).filter((e) => refs.has(e.dataset.track));
+  function applyPending() {
+    if (!pendingRefs.size) return;
+    lightUp(trackEls($("reports"), pendingRefs), !pendingFresh);
+    pendingFresh = false;
+  }
+  function revealSidebar() {
+    if (isMobile()) sidebar.classList.add("open");
+    else if (sidebar.classList.contains("collapsed")) setCollapsed(false);
+  }
+  function notify(msg) {
+    toast(msg);
+    if (voiceMode) { const run = voiceRun; speak(msg).then(() => listen(run)); }
+  }
+  const fillMsg = (s, v) => s.replace(/\{(\w+)\}/g, (_, k) => (k in v ? v[k] : ""));
+
+  // Returns true when the text was a search/where-is request and has been handled
+  function tryGuide(text) {
+    const g = parseGuide(text);
+    if (!g) return false;
+    pendingRefs = new Set(); pendingFresh = false;
+    const done = (els, msg) => { hidePromptSearch(); revealSidebar(); openSectionsFor(els); lightUp(els); notify(msg); return true; };
+    if (!g.q) {
+      if (!g.explicit) return false;
+      hidePromptSearch(); notify(tr("guideAsk")); return true;
+    }
+    if (!guideTokens(g.q).length) { // "search reports", "where is my reports"
+      if (!g.explicit && !/report|laporan|报告|புகார்/i.test(g.q)) return false;
+      return done([$("lblReports")], tr("guideReports"));
+    }
+    const refs = matchBy(loadRefs(), reportText, g.q);
+    if (refs.length) {
+      const set = new Set(refs.map((r) => r.ref));
+      const els = trackEls($("sideReports"), set);
+      const seen = new Set(els.map((e) => e.dataset.track));
+      const older = refs.some((r) => !seen.has(r.ref));
+      let msg = fillMsg(tr("guideFound"), { q: g.q, n: refs.length });
+      if (older && !els.length) msg = fillMsg(tr("guideMore"), { all: tr("viewAll") });
+      else if (older) msg += " " + fillMsg(tr("guideMore"), { all: tr("viewAll") });
+      if (older) {
+        pendingRefs = set; pendingFresh = true;
+        els.push(sidebar.querySelector(".rr-viewall"));
+      }
+      return done(els, msg);
+    }
+    const chats = matchBy(convs, chatText, g.q);
+    if (chats.length) {
+      const ids = new Set(chats.map((cv) => cv.id));
+      const els = Array.from($("recentList").querySelectorAll("[data-conv]")).filter((b) => ids.has(b.dataset.conv));
+      return done(els, fillMsg(tr("guideFound"), { q: g.q, n: chats.length }));
+    }
+    const page = searchItems(g.q, "all").find((it) => it.group !== tr("chats"));
+    if (page) { hidePromptSearch(); page.run(); return true; }
+    if (!g.explicit) return false; // an ordinary question: let the assistant answer it
+    hidePromptSearch();
+    notify(fillMsg(tr("guideNone"), { q: g.q }));
+    return true;
+  }
+
+  // Any click (or Esc) puts the lights out. Clicking View all keeps the older matches for the list page.
+  document.addEventListener("click", (e) => {
+    if (!pendingRefs.size && !document.querySelector(".guide-hl")) return;
+    const keep = e.target.closest && e.target.closest('[data-view="reports"]');
+    clearGuide();
+    if (!keep) pendingRefs = new Set();
+  }, true);
   const psOpen = () => !$("promptSearch").hidden;
 
   // Shared by the search palette and the prompt-bar search
@@ -579,17 +762,17 @@
   }
 
   function updatePromptSearch() {
-    const m = voiceMode ? null : input.value.match(SEARCH_RE);
-    if (!m) return hidePromptSearch();
-    psItems = searchItems(m[2] || "", "all");
-    psSel = 0;
+    const g = voiceMode ? null : parseGuide(input.value);
+    if (!g || !g.explicit) return hidePromptSearch();
+    psItems = searchItems(g.q || "", "all");
+    psSel = 0; psMoved = false;
     renderPromptSearch();
     $("promptSearch").hidden = false;
     $("main").classList.add("searching");
   }
   function renderPromptSearch() {
     const box = $("promptSearch");
-    const head = `<div class="ps-head">${esc(tr("searchHint"))}</div>`;
+    const head = `<div class="ps-head">${esc(tr("searchHint"))} · ${esc(tr("guideEnter"))}</div>`;
     box.innerHTML = head + (psItems.length ? resultsHtml(psItems, psSel) : `<div class="sempty">${esc(tr("noResults"))}</div>`);
     const el = box.querySelector(".sitem.sel"); if (el) el.scrollIntoView({ block: "nearest" });
   }
@@ -780,7 +963,7 @@
   }
 
   function startTransform() {
-    // Start from the Search item in the sidebar and grow toward the center
+    // Grow from a small box in the centre (or from sOrigin when one is set)
     const m = modal.getBoundingClientRect();
     const b = sOrigin && sOrigin.width > 0 ? sOrigin : { left: window.innerWidth / 2 - 60, top: window.innerHeight / 2 - 18, width: 120, height: 36 };
     const dx = b.left + b.width / 2 - (m.left + m.width / 2);
@@ -792,7 +975,7 @@
   function openSearch() {
     if (sOpen) return;
     sOpen = true;
-    sOrigin = $("navSearch").getBoundingClientRect();
+    sOrigin = null; // grows from the centre now that the sidebar Search button is gone
     sTab = "all"; sSel = 0; sInput.value = "";
     document.querySelectorAll(".stab").forEach((t) => t.classList.toggle("active", t.dataset.tab === "all"));
     renderSearch();
@@ -829,7 +1012,6 @@
     it.run();
   }
 
-  $("navSearch").addEventListener("click", () => { sidebar.classList.remove("open"); openSearch(); });
   $("searchClose").addEventListener("click", closeSearch);
   backdrop.addEventListener("click", closeSearch);
   sInput.addEventListener("input", () => { sSel = 0; renderSearch(); });
@@ -861,6 +1043,31 @@
     } else if (e.key === "Enter") { e.preventDefault(); runSearchItem(sSel); }
   });
 
+  // ----- Collapsible sidebar sections: Recent Reports / Recent Chats (the choice is remembered) -----
+  const SECTIONS = { reports: "sideReports", chats: "recentList" };
+  const SEC_KEY = "thgpt.sections.v1";
+  const closedSections = () => { try { return JSON.parse(localStorage.getItem(SEC_KEY) || "{}"); } catch (_) { return {}; } };
+  function setSection(name, open, save = true) {
+    const body = $(SECTIONS[name]), head = document.querySelector('[data-section="' + name + '"]');
+    if (!body || !head) return;
+    body.hidden = !open;
+    head.setAttribute("aria-expanded", String(open));
+    head.classList.toggle("closed", !open);
+    if (save) {
+      const s = closedSections(); s[name] = !open;
+      try { localStorage.setItem(SEC_KEY, JSON.stringify(s)); } catch (_) {}
+    }
+  }
+  const toggleSection = (name) => setSection(name, $(SECTIONS[name]).hidden);
+  // A search that lights up something inside a minimized section opens it (without changing the saved choice)
+  function openSectionsFor(els) {
+    els.forEach((el) => {
+      if (!el) return;
+      if (el.closest("#sideReports")) setSection("reports", true, false);
+      if (el.closest("#recentList")) setSection("chats", true, false);
+    });
+  }
+
   // Collapse / expand sidebar (desktop collapses to an icon strip, mobile slides it away)
   const sidebar = $("sidebar");
   const isMobile = () => window.matchMedia("(max-width: 800px)").matches;
@@ -883,6 +1090,7 @@
     const t = e.target.closest("button");
     if (!t) return;
     if (t.dataset.retry) retry(t);
+    else if (t.dataset.section) toggleSection(t.dataset.section);
     else if (t.dataset.more) {
       const box = t.parentElement.querySelector(".more-contacts");
       const open = box.hidden;
@@ -920,11 +1128,36 @@
     if (f) { f.setAttribute("value", f.value); saveConv(); }
   });
 
+  // ----- Light that follows the pointer across the glass (prompt bar, report cards) -----
+  // Sets --mx / --my on the hovered element; styles.css turns them into a soft glow and a bright spot on the rim.
+  // Mouse and pen only, one element at a time, at most once per frame.
+  if (window.matchMedia("(hover: hover) and (pointer: fine)").matches) {
+    let lit = null, raf = 0, px = 0, py = 0;
+    const clearLight = () => { if (lit) { lit.style.removeProperty("--mx"); lit.style.removeProperty("--my"); lit = null; } };
+    const paintLight = () => {
+      raf = 0;
+      if (!lit || !lit.isConnected) return;
+      const r = lit.getBoundingClientRect();
+      lit.style.setProperty("--mx", (px - r.left).toFixed(1) + "px");
+      lit.style.setProperty("--my", (py - r.top).toFixed(1) + "px");
+    };
+    document.addEventListener("pointermove", (e) => {
+      const el = e.target.closest && e.target.closest(".composer, .rr-card");
+      if (lit && lit !== el) clearLight();
+      if (!el) return;
+      lit = el; px = e.clientX; py = e.clientY;
+      if (!raf) raf = requestAnimationFrame(paintLight);
+    }, { passive: true });
+    document.documentElement.addEventListener("pointerleave", clearLight);
+  }
+
   restore();
   $("langSelect").value = lang;
+  { const cs = closedSections(); Object.keys(SECTIONS).forEach((n) => setSection(n, !cs[n], false)); }
   applyLang();
   // Deep link: /track/TH-YYYYMMDD-XXXX (read before show() resets the path)
   const deep = location.pathname.match(/^\/track\/([^/]+)/);
   if (currentConv) openConv(currentConv.id); else show("home");
   if (deep) openTrack(decodeURIComponent(deep[1]));
+  refreshRecent();
 })();
