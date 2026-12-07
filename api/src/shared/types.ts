@@ -73,7 +73,28 @@ export type UIBlock =
   | { type: "emergency"; kind: string; number: string; tips: string[] }
   | { type: "agency_card"; routing: RoutingResult }
   | { type: "confirm_card"; summary: string; details: Record<string, string> }
-  | { type: "info_card"; data: unknown };
+  | { type: "info_card"; info: LocalInfo };
+
+// Sample garbage schedules for the demo areas (api/src/data/schedules.json). Not real timetables.
+export type Weekday = "mon" | "tue" | "wed" | "thu" | "fri" | "sat" | "sun";
+export interface Schedule {
+  id: string; councilId: string; state: StateCode;
+  area: string;                // display name
+  areaAliases: string[];       // matched against location.area / street / city
+  collector: string;           // e.g. "Alam Flora (SWCorp)"
+  agencyId: string;            // who takes a missed-collection report (swcorp or the council)
+  domestic: { days: Weekday[]; window: string };
+  recycling?: { days: Weekday[]; window: string };
+  bulky?: { nth: 1 | 2 | 3 | 4; day: Weekday };   // e.g. first Saturday of the month
+  sample: true;
+}
+
+/** Info card payload (lookup_local_info). */
+export interface LocalInfo {
+  topic: "waste_schedule";
+  area: string; city?: string; state: string;
+  schedule: Omit<Schedule, "areaAliases">;
+}
 
 export interface ChatResponse {
   reply: string;

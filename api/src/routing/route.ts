@@ -24,7 +24,7 @@ export function normalize(text: string | undefined): string {
 }
 
 /** Whole-phrase match for Latin aliases, substring match for CJK/Tamil aliases. */
-function contains(text: string, alias: string): boolean {
+export function contains(text: string, alias: string): boolean {
   if (!text || !alias) return false;
   if (/^[\x00-\x7f]+$/.test(alias)) return ` ${text} `.includes(` ${alias} `);
   return text.includes(alias);

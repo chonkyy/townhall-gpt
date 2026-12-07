@@ -35,3 +35,17 @@ describe("directory data", () => {
     }
   });
 });
+
+describe("sample schedules", async () => {
+  const { schedules } = await import("./index.js");
+  it("cover the 8 demo areas, all marked sample, pointing at real councils and agencies", () => {
+    expect(schedules).toHaveLength(8);
+    for (const s of schedules) {
+      expect(s.sample, s.id).toBe(true);
+      expect(councils.find((c) => c.id === s.councilId)?.state, s.id).toBe(s.state);
+      expect(s.agencyId === "swcorp" || s.agencyId === s.councilId, s.id).toBe(true);
+      expect(s.domestic.days.length, s.id).toBeGreaterThan(0);
+      expect(s.domestic.window, s.id).toMatch(/^\d{2}:\d{2}-\d{2}:\d{2}$/);
+    }
+  });
+});

@@ -2,7 +2,7 @@
 // Each renderer returns an HTML string: threads are saved and restored as innerHTML, so every
 // interactive element works through data-* attributes and the legacy app's delegated click handler.
 // All dynamic text goes through esc(). No emojis.
-import type { AgencyRef, Case, CaseState, Contact, Delivery, DeliveryChannel, Lang, Level, RoutingResult, Status, UIBlock } from "@shared/types";
+import type { AgencyRef, Case, CaseState, Contact, Delivery, DeliveryChannel, Lang, Level, LocalInfo, RoutingResult, Status, UIBlock, Weekday } from "@shared/types";
 
 export const esc = (s: unknown) =>
   String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
@@ -235,13 +235,76 @@ export function confirmCard(b: Extract<UIBlock, { type: "confirm_card" }>, cs: C
   </div>`;
 }
 
-/** Cards shown above the reply (emergency) and below it (agency, confirm). Info cards come in Task 11. */
+// ---------- Info card (Task 11): sample garbage schedule ----------
+const WEEK: Weekday[] = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"];
+const TI = {
+  en: { title: "Rubbish collection", sample: "Sample schedule", domestic: "Household waste", recycling: "Recycling", bulky: "Bulky waste",
+    collector: "Collected by", next: "Next collection", bulkyRule: "{nth} {day} of each month", nth: ["", "First", "Second", "Third", "Fourth"],
+    days: { mon: "Monday", tue: "Tuesday", wed: "Wednesday", thu: "Thursday", fri: "Friday", sat: "Saturday", sun: "Sunday" },
+    note: "Demo sample data, not the official timetable.", report: "Report a missed collection",
+    say: "I want to report a missed rubbish collection in {place}.", locale: "en-MY" },
+  ms: { title: "Jadual kutipan sampah", sample: "Contoh jadual", domestic: "Sisa domestik", recycling: "Kitar semula", bulky: "Sisa pukal",
+    collector: "Dikutip oleh", next: "Kutipan seterusnya", bulkyRule: "{day} {nth} setiap bulan", nth: ["", "pertama", "kedua", "ketiga", "keempat"],
+    days: { mon: "Isnin", tue: "Selasa", wed: "Rabu", thu: "Khamis", fri: "Jumaat", sat: "Sabtu", sun: "Ahad" },
+    note: "Data contoh demo, bukan jadual rasmi.", report: "Laporkan sampah tak dikutip",
+    say: "Saya nak laporkan sampah tak dikutip di {place}.", locale: "ms-MY" },
+  zh: { title: "垃圾收集时间", sample: "示例时间表", domestic: "生活垃圾", recycling: "回收", bulky: "大型废物",
+    collector: "收集单位", next: "下次收集", bulkyRule: "每月第{nth}个{day}", nth: ["", "一", "二", "三", "四"],
+    days: { mon: "星期一", tue: "星期二", wed: "星期三", thu: "星期四", fri: "星期五", sat: "星期六", sun: "星期日" },
+    note: "演示用示例数据，并非官方时间表。", report: "投诉垃圾未收集",
+    say: "我想投诉{place}的垃圾没有被收集。", locale: "zh-CN" },
+  ta: { title: "குப்பை சேகரிப்பு அட்டவணை", sample: "மாதிரி அட்டவணை", domestic: "வீட்டுக் குப்பை", recycling: "மறுசுழற்சி", bulky: "பெரிய கழிவுகள்",
+    collector: "சேகரிப்பவர்", next: "அடுத்த சேகரிப்பு", bulkyRule: "ஒவ்வொரு மாதமும் {nth} {day}", nth: ["", "முதல்", "இரண்டாவது", "மூன்றாவது", "நான்காவது"],
+    days: { mon: "திங்கள்", tue: "செவ்வாய்", wed: "புதன்", thu: "வியாழன்", fri: "வெள்ளி", sat: "சனி", sun: "ஞாயிறு" },
+    note: "டெமோ மாதிரித் தரவு, அதிகாரப்பூர்வ அட்டவணை அல்ல.", report: "சேகரிக்கப்படாத குப்பையைப் புகாரளி",
+    say: "{place} இல் குப்பை சேகரிக்கப்படவில்லை என்று புகார் செய்ய விரும்புகிறேன்.", locale: "ta-MY" },
+} satisfies Record<Lang, unknown>;
+
+/** Next collection day in Malaysian time (today only if the window hasn't ended). Shown as a date so restored chats stay correct. */
+export function nextCollection(days: Weekday[], window: string, now = new Date()): Date | undefined {
+  if (!days.length) return undefined;
+  const myt = new Date(now.getTime() + 8 * 3600_000);             // MYT = UTC+8, no DST
+  const end = window.split("-")[1]?.trim() ?? "23:59";
+  const [eh, em] = end.split(":").map(Number);
+  const endedToday = myt.getUTCHours() * 60 + myt.getUTCMinutes() >= (eh || 0) * 60 + (em || 0);
+  for (let i = endedToday ? 1 : 0; i < 8; i++) {
+    const d = new Date(myt.getTime() + i * 86400_000);
+    if (days.includes(WEEK[d.getUTCDay()])) return new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()));
+  }
+  return undefined;
+}
+
+export function infoCard(info: LocalInfo, lang?: string): string {
+  const t = TI[(lang as Lang) in TI ? (lang as Lang) : "en"];
+  const sc = info.schedule;
+  const dayList = (d: Weekday[]) => d.map((x) => t.days[x]).join(", ");
+  const next = nextCollection(sc.domestic.days, sc.domestic.window);
+  const nextText = next ? next.toLocaleDateString(t.locale, { weekday: "long", day: "numeric", month: "short", timeZone: "UTC" }) : "";
+  const place = info.area.includes(info.state) || /,/.test(info.area) ? info.area : `${info.area}, ${info.state}`;
+  const row = (k: string, v: string) => (v ? `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>` : "");
+  return `<div class="card info-card">
+    <div class="row agency-head"><h3>${esc(t.title)}</h3></div>
+    <div class="badges"><span class="pill wait">${esc(t.sample)}</span><span class="pill">${esc(place)}</span></div>
+    <dl class="kv">
+      ${row(t.domestic, `${dayList(sc.domestic.days)}, ${sc.domestic.window}`)}
+      ${row(t.next, nextText)}
+      ${sc.recycling ? row(t.recycling, `${dayList(sc.recycling.days)}, ${sc.recycling.window}`) : ""}
+      ${sc.bulky ? row(t.bulky, fill(t.bulkyRule, { nth: t.nth[sc.bulky.nth], day: t.days[sc.bulky.day] })) : ""}
+      ${row(t.collector, sc.collector)}
+    </dl>
+    <p class="dim small">${esc(t.note)}</p>
+    <div class="chips inline"><button type="button" class="chip" data-say="${esc(fill(t.say, { place }))}">${esc(t.report)}</button></div>
+  </div>`;
+}
+
+/** Cards shown above the reply (emergency) and below it (agency, confirm, info). */
 export function renderBlocks(blocks: UIBlock[], cs: CaseState, lang?: string): { before: string; after: string } {
   let before = "", after = "";
   for (const b of blocks ?? []) {
     if (b.type === "emergency") before += emergencyBanner(b, lang);
     else if (b.type === "agency_card") after += agencyCard(b.routing, lang);
     else if (b.type === "confirm_card") after += confirmCard(b, cs, lang);
+    else if (b.type === "info_card") after += infoCard(b.info, lang);
   }
   return { before, after };
 }

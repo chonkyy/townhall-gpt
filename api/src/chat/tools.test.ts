@@ -132,3 +132,74 @@ describe("system prompt", () => {
     expect(dynamicPrompt(emptyCaseState(), "auto", true)).toContain("REDACTION NOTICE");
   });
 });
+
+describe("lookup_local_info", () => {
+  it("TTDI (BM, KL) returns the sample schedule, an info card and keeps the place", () => {
+    const c = ctx();
+    const r = runTool("lookup_local_info", { topic: "waste_schedule", lang: "ms", area: "Taman Tun Dr Ismail", state: "Kuala Lumpur" }, c);
+    expect(r.isError).toBe(false);
+    expect(r.result.found).toBe(true);
+    expect(r.result.collector).toBe("Alam Flora (SWCorp)");
+    expect(r.result.missedCollectionsGoTo).toBe("SWCorp");
+    expect(c.blocks.map((b) => b.type)).toEqual(["info_card"]);
+    const b = c.blocks[0] as Extract<typeof c.blocks[0], { type: "info_card" }>;
+    expect(b.info.schedule.sample).toBe(true);
+    expect(c.caseState.location).toMatchObject({ area: "Taman Tun Dr Ismail", state: "Kuala Lumpur" });
+    expect(c.caseState.lang).toBe("ms");
+    expect(c.caseState.category).toBeUndefined();
+    expect(JSON.stringify(r.result)).not.toMatch(/@|\d{3}-\d/);
+  });
+
+  it("follow-up missed collection report routes by state: KL → SWCorp, PJ → MBPJ", () => {
+    const kl = ctx();
+    runTool("lookup_local_info", { topic: "waste_schedule", area: "TTDI", city: "Kuala Lumpur" }, kl);
+    runTool("update_case", { category: "rubbish_dumping", subtype: "missed collection" }, kl);
+    expect(kl.caseState.routing?.primary.id).toBe("swcorp");
+
+    const pj = ctx();
+    const r = runTool("lookup_local_info", { topic: "waste_schedule", area: "SS2", city: "Petaling Jaya" }, pj);
+    expect(r.result.collector).toContain("KDEB");
+    runTool("update_case", { category: "rubbish_dumping" }, pj);
+    expect(pj.caseState.routing?.primary.id).toBe("mbpj");
+  });
+
+  it.each([
+    [{ area: "Bangsar", state: "KL" }, "kul-bangsar"],
+    [{ area: "Kepong" }, "kul-kepong"],
+    [{ area: "Damansara Utama", state: "Selangor" }, "sgr-damansara-utama"],
+    [{ area: "Kelana Jaya", city: "PJ" }, "sgr-kelana-jaya"],
+    [{ city: "George Town", state: "Penang" }, "png-george-town"],
+    [{ area: "Bayan Lepas", state: "Pulau Pinang" }, "png-bayan-lepas"],
+  ])("%j → %s", (loc, id) => {
+    const c = ctx();
+    runTool("lookup_local_info", { topic: "waste_schedule", ...loc }, c);
+    const b = c.blocks[0] as Extract<typeof c.blocks[0], { type: "info_card" }>;
+    expect(b?.info.schedule.id).toBe(id);
+  });
+
+  it("an area without sample data falls back to demo data and names the collector", () => {
+    const sibu = ctx();
+    const r = runTool("lookup_local_info", { topic: "waste_schedule", area: "Taman Desa Jaya", city: "Sibu", state: "Sarawak" }, sibu);
+    expect(r.result.found).toBe(false);
+    expect(String(r.result.next)).toContain("(demo data)");
+    expect(sibu.blocks).toEqual([]);
+    const jb = runTool("lookup_local_info", { topic: "waste_schedule", area: "Taman Molek", state: "Johor" }, ctx());
+    expect(jb.result.collectedBy).toBe("SWCorp");
+    // Another area in a demo city does not borrow the city's schedule
+    const gt = runTool("lookup_local_info", { topic: "waste_schedule", area: "Taman Lain", city: "George Town", state: "Penang" }, ctx());
+    expect(gt.result.found).toBe(false);
+  });
+
+  it("asks for the area or state when missing; other topics use demo data", () => {
+    expect(runTool("lookup_local_info", { topic: "waste_schedule", state: "Selangor" }, ctx()).result.missing).toEqual(["area"]);
+    expect(runTool("lookup_local_info", { topic: "waste_schedule", area: "Taman Melati" }, ctx()).result.missing).toEqual(["state"]);
+    expect(runTool("lookup_local_info", { topic: "other", area: "TTDI" }, ctx()).result.found).toBe(false);
+    expect(runTool("lookup_local_info", { area: "TTDI" }, ctx()).isError).toBe(true);
+  });
+
+  it("does not move the location of a case already under way", () => {
+    const c = ctx({ category: "water_supply", location: { area: "Bayan Lepas", state: "Penang" } });
+    runTool("lookup_local_info", { topic: "waste_schedule", area: "TTDI", state: "Kuala Lumpur" }, c);
+    expect(c.caseState.location?.area).toBe("Bayan Lepas");
+  });
+});

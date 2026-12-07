@@ -1,0 +1,74 @@
+[
+  {
+    "id": "kul-ttdi", "councilId": "dbkl", "state": "KUL", "area": "Taman Tun Dr Ismail",
+    "areaAliases": ["taman tun dr ismail", "ttdi", "taman tun", "tun dr ismail"],
+    "collector": "Alam Flora (SWCorp)", "agencyId": "swcorp",
+    "domestic": { "days": ["mon", "wed", "fri"], "window": "07:00-11:00" },
+    "recycling": { "days": ["tue"], "window": "08:00-12:00" },
+    "bulky": { "nth": 1, "day": "sat" },
+    "sample": true
+  },
+  {
+    "id": "kul-bangsar", "councilId": "dbkl", "state": "KUL", "area": "Bangsar",
+    "areaAliases": ["bangsar", "bangsar baru", "bangsar park", "lucky garden", "bukit bandaraya"],
+    "collector": "Alam Flora (SWCorp)", "agencyId": "swcorp",
+    "domestic": { "days": ["tue", "thu", "sat"], "window": "07:00-11:00" },
+    "recycling": { "days": ["wed"], "window": "08:00-12:00" },
+    "bulky": { "nth": 2, "day": "sat" },
+    "sample": true
+  },
+  {
+    "id": "kul-kepong", "councilId": "dbkl", "state": "KUL", "area": "Kepong",
+    "areaAliases": ["kepong", "kepong baru", "taman kepong", "metro prima", "desa jaya kepong", "jinjang"],
+    "collector": "Alam Flora (SWCorp)", "agencyId": "swcorp",
+    "domestic": { "days": ["mon", "wed", "fri"], "window": "08:00-12:00" },
+    "recycling": { "days": ["thu"], "window": "08:00-12:00" },
+    "bulky": { "nth": 3, "day": "sat" },
+    "sample": true
+  },
+  {
+    "id": "sgr-ss2", "councilId": "mbpj", "state": "SGR", "area": "SS2, Petaling Jaya",
+    "areaAliases": ["ss2", "section ss2", "seksyen ss2"],
+    "collector": "KDEB Waste Management (for MBPJ)", "agencyId": "mbpj",
+    "domestic": { "days": ["mon", "thu"], "window": "07:30-12:00" },
+    "recycling": { "days": ["fri"], "window": "08:00-12:00" },
+    "bulky": { "nth": 1, "day": "sun" },
+    "sample": true
+  },
+  {
+    "id": "sgr-damansara-utama", "councilId": "mbpj", "state": "SGR", "area": "Damansara Utama, Petaling Jaya",
+    "areaAliases": ["damansara utama", "ss21", "uptown damansara", "damansara uptown"],
+    "collector": "KDEB Waste Management (for MBPJ)", "agencyId": "mbpj",
+    "domestic": { "days": ["tue", "fri"], "window": "07:30-12:00" },
+    "recycling": { "days": ["sat"], "window": "08:00-12:00" },
+    "bulky": { "nth": 2, "day": "sun" },
+    "sample": true
+  },
+  {
+    "id": "sgr-kelana-jaya", "councilId": "mbpj", "state": "SGR", "area": "Kelana Jaya, Petaling Jaya",
+    "areaAliases": ["kelana jaya", "ss4", "ss5", "ss6", "ss7", "taman megah", "kelana jaya ss7"],
+    "collector": "KDEB Waste Management (for MBPJ)", "agencyId": "mbpj",
+    "domestic": { "days": ["wed", "sat"], "window": "07:30-12:00" },
+    "recycling": { "days": ["thu"], "window": "08:00-12:00" },
+    "bulky": { "nth": 3, "day": "sun" },
+    "sample": true
+  },
+  {
+    "id": "png-george-town", "councilId": "mbpp", "state": "PNG", "area": "George Town",
+    "areaAliases": ["george town", "georgetown", "乔治市", "lebuh chulia", "jalan burma", "jalan penang", "pulau tikus", "jelutong"],
+    "collector": "MBPP (council collection)", "agencyId": "mbpp",
+    "domestic": { "days": ["mon", "tue", "wed", "thu", "fri", "sat"], "window": "06:00-10:00" },
+    "recycling": { "days": ["sun"], "window": "08:00-11:00" },
+    "bulky": { "nth": 1, "day": "wed" },
+    "sample": true
+  },
+  {
+    "id": "png-bayan-lepas", "councilId": "mbpp", "state": "PNG", "area": "Bayan Lepas",
+    "areaAliases": ["bayan lepas", "峇六拜", "bayan baru", "queensbay", "sungai ara", "batu maung"],
+    "collector": "MBPP (council collection)", "agencyId": "mbpp",
+    "domestic": { "days": ["mon", "wed", "fri"], "window": "07:00-11:00" },
+    "recycling": { "days": ["sat"], "window": "08:00-11:00" },
+    "bulky": { "nth": 2, "day": "wed" },
+    "sample": true
+  }
+]

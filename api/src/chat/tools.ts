@@ -1,8 +1,9 @@
 // Converse tools (design.md §6.3). The model fills the case through these tools; route() picks the agency.
 // Executors are pure: they take the current CaseState and return the next one plus UI blocks. No AWS calls.
 import type { Tool, ToolConfiguration } from "@aws-sdk/client-bedrock-runtime";
-import type { CaseLocation, CaseState, Category, Lang, RoutingResult, UIBlock } from "../shared/types.js";
-import { isMissing, route } from "../routing/route.js";
+import type { CaseLocation, CaseState, Category, Lang, LocalInfo, RoutingResult, Schedule, UIBlock, Weekday } from "../shared/types.js";
+import { contains, isMissing, normalize, resolveLocation, route } from "../routing/route.js";
+import { councils, getAgency, schedules } from "../data/index.js";
 import { isBlockedChannel } from "../shared/delivery.js";
 
 export const CATEGORIES = [
@@ -16,6 +17,7 @@ const LANGS = ["en", "ms", "zh", "ta"] as const satisfies readonly Lang[];
 const REQUEST_TYPES = ["complaint", "application"] as const;
 const ROAD_TYPES = ["federal", "state", "municipal", "toll", "unknown"] as const;
 const FLOOD_SOURCES = ["river", "town_drain", "unknown"] as const;
+const INFO_TOPICS = ["waste_schedule", "other"] as const;
 const EMERGENCY_KINDS = ["medical", "fire", "gas", "flood", "trapped", "electrical", "scam"] as const;
 const LOCATION_FIELDS = ["state", "city", "area", "street", "landmark"] as const satisfies readonly (keyof CaseLocation)[];
 
@@ -99,6 +101,27 @@ const TOOLS: Tool[] = [
     },
   },
 ];
+
+TOOLS.push({
+  toolSpec: {
+    name: "lookup_local_info",
+    description:
+      "Call for an information question (not a complaint), such as when the garbage truck comes, once you know the area or taman (and the city or state if the area name alone could be anywhere). Use topic waste_schedule for rubbish, recycling or bulky-waste collection; other for anything else. If found, the app shows the user an info card with the sample schedule. If not found, the result tells you what to do. If the result lists missing details, ask for them one at a time.",
+    inputSchema: {
+      json: {
+        type: "object",
+        properties: {
+          topic: enumOf(INFO_TOPICS, "waste_schedule for rubbish/recycling/bulky-waste collection days; other for any other information question"),
+          lang: enumOf(LANGS, "Language of the user's latest message"),
+          area: str("Neighbourhood, taman or section, e.g. Taman Tun Dr Ismail, SS2, Bayan Lepas"),
+          city: str("City or town, e.g. Kuala Lumpur, Petaling Jaya, George Town"),
+          state: str("State or federal territory, e.g. Kuala Lumpur, Selangor, Penang"),
+        },
+        required: ["topic"],
+      },
+    },
+  },
+});
 
 export const toolConfig: ToolConfiguration = { tools: TOOLS };
 
@@ -238,10 +261,80 @@ function readyToConfirm(input: Input, ctx: ToolContext) {
   return { ok: true, shown: "confirmation card with a Submit button", next: "Ask the user in one short sentence to check the card and tap Submit, or tell you what to change." };
 }
 
+// ---------- lookup_local_info (Task 11) ----------
+
+const ORDINAL = ["", "first", "second", "third", "fourth"];
+const DAY_NAME: Record<Weekday, string> = { mon: "Monday", tue: "Tuesday", wed: "Wednesday", thu: "Thursday", fri: "Friday", sat: "Saturday", sun: "Sunday" };
+const days = (d: Weekday[]) => d.map((x) => DAY_NAME[x]).join(", ");
+
+/** The sample schedule for a place: the area (or street) first; the city only when no area was given. */
+export function findSchedule(loc: CaseLocation, stateCode?: string): Schedule | undefined {
+  const pool = stateCode ? schedules.filter((s) => s.state === stateCode) : schedules;
+  const fields = loc.area || loc.street ? [loc.area, loc.street] : [loc.city];
+  let best: { s: Schedule; len: number } | undefined;
+  for (const text of fields.map(normalize).filter(Boolean)) {
+    for (const s of pool) for (const a of s.areaAliases) {
+      if (contains(text, normalize(a)) && (!best || a.length > best.len)) best = { s, len: a.length };
+    }
+    if (best) break;
+  }
+  return best?.s;
+}
+
+function lookupLocalInfo(input: Input, ctx: ToolContext) {
+  const topic = oneOf(INFO_TOPICS, input.topic, "topic");
+  if (!topic) throw new ToolInputError("topic is required");
+  const lang = oneOf(LANGS, input.lang, "lang");
+  const loc: CaseLocation = {};
+  for (const f of ["state", "city", "area"] as const) { const v = text(input[f], f); if (v) loc[f] = v; }
+
+  const demoData = "Answer with plausible sample information for this place, labelled '(demo data)' in the user's language, and name the body that would normally provide it. Never invent phone numbers, emails or websites.";
+  if (topic === "other") return { found: false, next: demoData };
+  if (!loc.area && !loc.city) return { found: false, missing: ["area"], next: "Ask which area or taman they live in." };
+
+  const { state, council } = resolveLocation(loc);
+  const schedule = findSchedule(loc, state?.code);
+  if (!schedule) {
+    if (!state) return { found: false, missing: ["state"], next: "Ask which state or city this is in, then call lookup_local_info again." };
+    if (!loc.area) return { found: false, missing: ["area"], next: "Ask which area or taman they live in." };
+    const hint = state.wasteBy === "swcorp"
+      ? `SWCorp${state.code === "KUL" ? " (collected by Alam Flora)" : ""}`
+      : council?.name ?? `the local council for ${loc.city ?? loc.area}`;
+    return { found: false, collectedBy: hint, next: `No sample schedule for this area. ${demoData} Then offer to report a missed collection.` };
+  }
+
+  const councilName = councils.find((c) => c.id === schedule.councilId)?.name;
+  const stateName = state?.name ?? schedule.state;
+  const { areaAliases: _a, ...shown } = schedule;
+  const info: LocalInfo = { topic: "waste_schedule", area: schedule.area, ...(loc.city ? { city: loc.city } : {}), state: stateName, schedule: shown };
+  ctx.blocks.push({ type: "info_card", info });
+
+  // Keep the place for a follow-up report ("Report a missed collection"), unless a case is already under way.
+  const cs = ctx.caseState;
+  if (!cs.category || cs.stage === "submitted") {
+    ctx.caseState = { ...cs, ...(lang ? { lang } : {}), location: { ...loc, area: loc.area ?? schedule.area, state: loc.state ?? stateName } };
+  }
+
+  const reportTo = schedule.agencyId === "swcorp" ? getAgency("swcorp").shortName : councilName ?? schedule.collector;
+  return {
+    found: true,
+    sample: true,
+    area: schedule.area,
+    collector: schedule.collector,
+    domesticWaste: `${days(schedule.domestic.days)}, ${schedule.domestic.window}`,
+    ...(schedule.recycling ? { recycling: `${days(schedule.recycling.days)}, ${schedule.recycling.window}` } : {}),
+    ...(schedule.bulky ? { bulkyWaste: `${ORDINAL[schedule.bulky.nth]} ${DAY_NAME[schedule.bulky.day]} of each month` } : {}),
+    missedCollectionsGoTo: reportTo,
+    shown: "info card with the full sample schedule",
+    next: "In one or two plain sentences in the user's language, give the household waste days and the collector and say it is a sample schedule. No list or headings: the card shows the details. Then offer to report a missed collection. Do not call update_case unless the user decides to report.",
+  };
+}
+
 const EXECUTORS: Record<string, (input: Input, ctx: ToolContext) => unknown> = {
   flag_emergency: flagEmergency,
   update_case: updateCase,
   ready_to_confirm: readyToConfirm,
+  lookup_local_info: lookupLocalInfo,
 };
 
 /** Runs one tool call. Errors go back to the model as the tool result so it can retry (design.md §6.2 step 5). */

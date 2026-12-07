@@ -67,7 +67,7 @@ describe("chat tool loop", () => {
     // second call carries the assistant toolUse and a user toolResult
     const msgs = mocked.mock.calls[1][0].messages!;
     expect(msgs.at(-1)!.content![0].toolResult?.status).toBe("success");
-    expect(mocked.mock.calls[0][0].toolConfig?.tools?.length).toBe(3);
+    expect(mocked.mock.calls[0][0].toolConfig?.tools?.length).toBe(4);
   });
 
   it("returns malformed calls to the model as errors and lets it recover", async () => {

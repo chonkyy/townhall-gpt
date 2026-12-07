@@ -1,12 +1,15 @@
-import type { Agency, Council, Delivery, DirectoryEntry, StateInfo } from "../shared/types.js";
+import type { Agency, Council, Delivery, DirectoryEntry, Schedule, StateInfo } from "../shared/types.js";
 import agenciesJson from "./agencies.json";
 import statesJson from "./states.json";
 import councilsJson from "./councils.json";
 import directoryJson from "./directory.json";
+import schedulesJson from "./schedules.json";
 
 export const agencies = agenciesJson as Agency[];
 export const states = statesJson as StateInfo[];
 export const councils = councilsJson as Council[];
+/** Sample garbage schedules for the demo areas (KL, PJ, Penang Island). All sample: true. */
+export const schedules = schedulesJson as Schedule[];
 /** All 432 rows of data/agency-directory.csv (regenerate with: npx tsx scripts/import-directory.ts). */
 export const directory = directoryJson as DirectoryEntry[];
 

@@ -96,7 +96,7 @@ Builder: solo, using Claude Code. Spec: `requirements.md`, `design.md`.
   - Tests: 432 rows with a channel, spot checks (SWK-005, SGR-032, PNG-012, PNG-020), JSON in sync with CSV, handoff case notes, blocked channels get no confirm card
   - _Requirements: 5A.1–5A.6_
 
-- [ ] 11. Local info enquiries (≈2 h)
+- [x] 11. Local info enquiries (≈2 h)
   - `schedules.json`: sample schedules for TTDI, Bangsar, Kepong (KL / Alam Flora); SS2, Damansara Utama, Kelana Jaya (PJ / KDEB for MBPJ); George Town, Bayan Lepas (MBPP). All `sample: true`
   - `lookup_local_info` tool, InfoCard ("Sample schedule" tag, follow-up "Report missed collection" that keeps the location), demo-data fallback in the prompt
   - Check Scenario B in BM locally
