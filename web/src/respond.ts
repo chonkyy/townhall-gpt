@@ -1,6 +1,6 @@
 // Agency response page: /respond/{ref}?s={status}&t={token}, opened from the buttons in the case email.
 // No login: the signed token is the permission. Submitting adds an agency event; Track picks it up within 10 s.
-import { esc, placeText } from "./cards";
+import { esc, placeText, thumbsHtml } from "./cards";
 
 type Status = "IN_PROGRESS" | "RESOLVED" | "REJECTED";
 const LABEL: Record<string, string> = {
@@ -17,6 +17,7 @@ interface RespondCase {
   ref: string; summary: string; category: string; subtype?: string; createdAt: string; status: string; agency: string;
   location: Record<string, string>; details: Record<string, string>; closed: boolean;
   lastEvent?: { status: string; note?: string; at: string };
+  photoUrls?: string[];
 }
 
 const ref = decodeURIComponent(location.pathname.split("/")[2] ?? "");
@@ -51,6 +52,7 @@ function caseHtml(c: RespondCase) {
       <dt>Submitted</dt><dd>${esc(when(c.createdAt))}</dd>
       <dt>Current status</dt><dd>${esc(LABEL[c.status] ?? c.status)}</dd>
     </dl>
+    ${thumbsHtml(c.photoUrls ?? [], "Photos", true)}
   </div>`;
 }
 

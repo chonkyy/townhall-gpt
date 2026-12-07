@@ -1,11 +1,20 @@
 // Local dev server: wraps the Lambda handler on :3001. Vite proxies /api here.
 import { createServer } from "node:http";
+import { readFileSync } from "node:fs";
 import type { APIGatewayProxyEventV2 } from "aws-lambda";
 import { readEnvFile } from "./envFile.js";
 
 // Email settings from .env.deploy (git-ignored). Links in local emails point at the Vite dev server.
 for (const [k, v] of Object.entries(readEnvFile(new URL("../../.env.deploy", import.meta.url).pathname))) process.env[k] ??= v;
 process.env.APP_URL = process.env.LOCAL_APP_URL ?? "http://localhost:5173";
+// Photos use the deployed bucket (needs AWS_PROFILE=thgpt). Bucket name from the last `npm run deploy`.
+if (!process.env.PHOTO_BUCKET) {
+  try {
+    const out = JSON.parse(readFileSync(new URL("../../infra/cdk-outputs.json", import.meta.url), "utf8"));
+    process.env.PHOTO_BUCKET = out.TownhallGptStack?.PhotoBucketName;
+    process.env.AWS_REGION ??= "ap-southeast-5";
+  } catch { /* no deploy outputs: uploads return 503 */ }
+}
 const { handler } = await import("./handler.js");
 
 const PORT = Number(process.env.PORT ?? 3001);

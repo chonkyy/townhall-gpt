@@ -110,7 +110,7 @@ Builder: solo, using Claude Code. Spec: `requirements.md`, `design.md`.
   - `.env.deploy` (git-ignored) → Lambda env; `ses:SendEmail` on the ap-southeast-1 identities
   - _Requirements: 6.5, 7.1–7.5_
 
-- [ ] 13. Photo attachments (≈2 h)
+- [x] 13. Photo attachments (≈2 h)
   - `POST /api/uploads` (presigned PUT, type and size limits), composer photo button (camera/gallery, max 3), thumbnails in the ConfirmCard, presigned GET on Track and in the Inbox
   - _Requirements: 9.1–9.3_
 

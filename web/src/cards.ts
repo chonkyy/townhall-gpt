@@ -29,6 +29,7 @@ const T = {
     confirmTitle: "Check your report", agency: "Goes to", contactTitle: "Your contact details (optional)",
     contactHint: "Only if you want the agency to reach you. Never your IC, bank or password details.",
     name: "Name", phone: "Phone", email: "Email", submit: "Submit", edit: "Edit", photos: "Photos",
+    photosAttached: "📷 {n} photo(s) attached", photoBadType: "Only JPG, PNG or WebP photos up to 5 MB.", photoMax: "You can attach up to 3 photos.", photoFailed: "A photo didn't upload. Remove it and try again.", photoWait: "Wait for the photos to finish uploading.", photoUnavailable: "Photo uploads aren't available right now.",
     typeYes: "Tap Submit, or type \"yes\".", replaced: "Replaced by a newer summary below.", editHint: "Tell me what to change in the box below.", allDetails: "All details", demo: "Demo",
   },
   ms: {
@@ -49,6 +50,7 @@ const T = {
     confirmTitle: "Semak laporan anda", agency: "Dihantar kepada", contactTitle: "Maklumat hubungan anda (pilihan)",
     contactHint: "Hanya jika anda mahu agensi menghubungi anda. Jangan beri nombor IC, bank atau kata laluan.",
     name: "Nama", phone: "Telefon", email: "E-mel", submit: "Hantar", edit: "Ubah", photos: "Gambar",
+    photosAttached: "📷 {n} gambar dilampirkan", photoBadType: "Hanya gambar JPG, PNG atau WebP sehingga 5 MB.", photoMax: "Anda boleh lampirkan sehingga 3 gambar.", photoFailed: "Satu gambar gagal dimuat naik. Buang dan cuba lagi.", photoWait: "Tunggu sehingga gambar selesai dimuat naik.", photoUnavailable: "Muat naik gambar tidak tersedia sekarang.",
     typeYes: "Tekan Hantar, atau taip \"ya\".", replaced: "Diganti oleh ringkasan baharu di bawah.", editHint: "Beritahu saya apa yang perlu diubah di kotak bawah.", allDetails: "Semua butiran", demo: "Demo",
   },
   zh: {
@@ -69,6 +71,7 @@ const T = {
     confirmTitle: "请核对您的报告", agency: "提交至", contactTitle: "您的联系方式（可选）",
     contactHint: "仅在您希望机构联系您时填写。切勿提供身份证、银行或密码信息。",
     name: "姓名", phone: "电话", email: "电邮", submit: "提交", edit: "修改", photos: "照片",
+    photosAttached: "📷 已附上 {n} 张照片", photoBadType: "仅限 5 MB 以内的 JPG、PNG 或 WebP 照片。", photoMax: "最多可附上 3 张照片。", photoFailed: "有一张照片上传失败，请移除后重试。", photoWait: "请等待照片上传完成。", photoUnavailable: "目前无法上传照片。",
     typeYes: "点击提交，或输入“是”。", replaced: "已被下方较新的摘要取代。", editHint: "请在下方输入框告诉我需要修改的内容。", allDetails: "全部详情", demo: "演示",
   },
   ta: {
@@ -89,6 +92,7 @@ const T = {
     confirmTitle: "உங்கள் புகாரைச் சரிபார்க்கவும்", agency: "அனுப்பப்படும் இடம்", contactTitle: "உங்கள் தொடர்பு விவரங்கள் (விருப்பம்)",
     contactHint: "நிறுவனம் உங்களைத் தொடர்பு கொள்ள வேண்டுமெனில் மட்டும். அடையாள அட்டை, வங்கி அல்லது கடவுச்சொல் விவரங்களை ஒருபோதும் தர வேண்டாம்.",
     name: "பெயர்", phone: "தொலைபேசி", email: "மின்னஞ்சல்", submit: "சமர்ப்பி", edit: "திருத்து", photos: "படங்கள்",
+    photosAttached: "📷 {n} படம்(கள்) இணைக்கப்பட்டன", photoBadType: "5 MB வரையிலான JPG, PNG அல்லது WebP படங்கள் மட்டும்.", photoMax: "அதிகபட்சம் 3 படங்களை இணைக்கலாம்.", photoFailed: "ஒரு படம் பதிவேற்றப்படவில்லை. அதை அகற்றி மீண்டும் முயலவும்.", photoWait: "படங்கள் பதிவேற்றம் முடியும் வரை காத்திருக்கவும்.", photoUnavailable: "இப்போது படங்களைப் பதிவேற்ற முடியாது.",
     typeYes: "சமர்ப்பி என்பதைத் தட்டவும், அல்லது \"ஆம்\" என்று தட்டச்சு செய்யவும்.", replaced: "கீழே உள்ள புதிய சுருக்கத்தால் மாற்றப்பட்டது.", editHint: "எதை மாற்ற வேண்டும் என்று கீழே உள்ள பெட்டியில் சொல்லுங்கள்.", allDetails: "அனைத்து விவரங்கள்", demo: "டெமோ",
   },
 } satisfies Record<Lang, Record<string, string>>;
@@ -208,11 +212,19 @@ function summaryHtml(text: string): string {
   return `<p>${esc(items[0] ?? "")}</p>`;
 }
 
-export function confirmCard(b: Extract<UIBlock, { type: "confirm_card" }>, cs: CaseState, lang?: string): string {
+/** Photo thumbnails: dataURL thumbs made in the browser (chat) or presigned GETs (Track, linked to the full image). */
+export function thumbsHtml(srcs: string[], label: string, link = false): string {
+  const imgs = srcs.filter(Boolean).map((u) => link
+    ? `<a href="${esc(u)}" target="_blank" rel="noopener"><img src="${esc(u)}" alt="${esc(label)}" loading="lazy"></a>`
+    : `<img src="${esc(u)}" alt="">`);
+  return imgs.length ? `<div class="thumbs" aria-label="${esc(label)}">${imgs.join("")}</div>` : "";
+}
+
+export function confirmCard(b: Extract<UIBlock, { type: "confirm_card" }>, cs: CaseState, lang?: string, thumbs: Record<string, string> = {}): string {
   const s = strings(lang);
   const details = Object.entries(b.details ?? {}).filter(([k, v]) => k && v);
   const agency = cs.routing?.primary;
-  const photos = (cs.photos ?? []).slice(0, 3);
+  const photos = (cs.photos ?? []).slice(0, 3).map((k) => thumbs[k]).filter(Boolean);
   const field = (key: string, label: string, type: string, auto: string) =>
     `<label><span>${esc(label)}</span><input type="${type}" data-field="${key}" autocomplete="${auto}" maxlength="120"></label>`;
   return `<div class="card confirm-card" data-pending="1">
@@ -221,7 +233,7 @@ export function confirmCard(b: Extract<UIBlock, { type: "confirm_card" }>, cs: C
     ${agency ? `<dl class="kv"><dt>${esc(s.agency)}</dt><dd><strong>${esc(agency.name)}</strong></dd></dl>${deliveredVia(agency, s)}` : ""}
     ${agency && isHandoff(agency.delivery) ? `<p class="dim small">${esc(s.handoffNote)}</p>` : ""}
     ${details.length ? `<details class="all-details"><summary>${esc(s.allDetails)}</summary><dl class="kv">${details.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join("")}</dl></details>` : ""}
-    ${photos.length ? `<div class="thumbs" aria-label="${esc(s.photos)}">${photos.map((u) => `<img src="${esc(u)}" alt="">`).join("")}</div>` : ""}
+    ${thumbsHtml(photos, s.photos)}
     <details class="contact-fields"><summary>${esc(s.contactTitle)}</summary>
       <p class="dim small">${esc(s.contactHint)}</p>
       <div class="fields">${field("name", s.name, "text", "name")}${field("phone", s.phone, "tel", "tel")}${field("email", s.email, "email", "email")}</div>
@@ -303,12 +315,12 @@ export function infoCard(info: LocalInfo, lang?: string): string {
 }
 
 /** Cards shown above the reply (emergency) and below it (agency, confirm, info). */
-export function renderBlocks(blocks: UIBlock[], cs: CaseState, lang?: string): { before: string; after: string } {
+export function renderBlocks(blocks: UIBlock[], cs: CaseState, lang?: string, thumbs: Record<string, string> = {}): { before: string; after: string } {
   let before = "", after = "";
   for (const b of blocks ?? []) {
     if (b.type === "emergency") before += emergencyBanner(b, lang);
     else if (b.type === "agency_card") after += agencyCard(b.routing, lang);
-    else if (b.type === "confirm_card") after += confirmCard(b, cs, lang);
+    else if (b.type === "confirm_card") after += confirmCard(b, cs, lang, thumbs);
     else if (b.type === "info_card") after += infoCard(b.info, lang);
   }
   return { before, after };
@@ -533,7 +545,7 @@ export function trackDetail(c: Case, lang?: string, error = ""): string {
     <div class="card"><h3>${esc(t.details)}</h3><dl class="kv">
       ${place ? `<dt>${esc(t.location)}</dt><dd>${esc(place)}</dd>` : ""}
       ${details.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join("")}
-    </dl></div>
+    </dl>${thumbsHtml(c.photoUrls ?? [], s.photos, true)}</div>
     <p class="dim small demo-label">${esc(t.demoNotSent)}</p>`;
 }
 export { tstrings };
@@ -557,7 +569,7 @@ export function guessLang(text: string): Lang {
   return (text.match(MALAY) ?? []).length >= 2 ? "ms" : "en";
 }
 
-export const THCards = { handoffText, renderBlocks, isYes, readContact, orderContacts, strings, guessLang, submitPipeline, submittedCard, trackPage, trackDetail, notFoundText, tstrings };
+export const THCards = { thumbsHtml, handoffText, renderBlocks, isYes, readContact, orderContacts, strings, guessLang, submitPipeline, submittedCard, trackPage, trackDetail, notFoundText, tstrings };
 
 declare global {
   interface Window { THCards: typeof THCards }

@@ -141,5 +141,6 @@ export class TownhallGptStack extends Stack {
 
     new CfnOutput(this, "AppUrl", { value: `https://${dist.distributionDomainName}` });
     new CfnOutput(this, "ApiUrl", { value: httpApi.apiEndpoint });
+    new CfnOutput(this, "PhotoBucketName", { value: photos.bucketName });
   }
 }

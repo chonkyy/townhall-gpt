@@ -83,6 +83,15 @@ button { font: inherit; color: inherit; cursor: pointer; border: 0; background: 
 .attached:empty { display: none; }
 .file-tag { font-size: 12px; background: var(--selected); border-radius: 999px; padding: 2px 4px 2px 10px; display: inline-flex; gap: 6px; align-items: center; }
 .file-tag button { width: 18px; height: 18px; border-radius: 50%; line-height: 1; background: rgba(255,248,231,.15); font-size: 12px; }
+.photo-tag { position: relative; width: 56px; height: 56px; border-radius: 10px; overflow: hidden; background: var(--selected); flex: none; }
+.photo-tag img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.photo-tag.uploading img { opacity: .5; }
+.photo-tag.error { outline: 2px solid #e5484d; }
+.photo-tag.error img { opacity: .4; }
+.photo-tag .spin { position: absolute; inset: 0; margin: auto; width: 20px; height: 20px; border: 2px solid rgba(255,255,255,.35); border-top-color: #fff; border-radius: 50%; animation: spin .8s linear infinite; }
+.photo-tag button { position: absolute; top: 2px; right: 2px; width: 20px; height: 20px; border-radius: 50%; line-height: 1; background: rgba(0,0,0,.6); color: #fff; font-size: 13px; }
+.msg.user .thumbs { margin-top: 8px; justify-content: flex-end; }
+.thumbs a { display: block; line-height: 0; }
 
 /* Plus dropdown */
 .plus-wrap { position: relative; }

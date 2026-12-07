@@ -6,6 +6,7 @@ import { redact } from "./redact.js";
 import { dynamicPrompt, staticPrompt } from "./systemPrompt.js";
 import { runTool, toolConfig, type ToolContext } from "./tools.js";
 import { isBlockedChannel } from "../shared/delivery.js";
+import { cleanPhotos } from "../cases/photos.js";
 
 export class BadRequest extends Error {}
 
@@ -22,7 +23,7 @@ export function validate(body: unknown): ChatRequest {
   if (b.messages[b.messages.length - 1].role !== "user") throw new BadRequest("last message must be from the user");
   return {
     messages: b.messages,
-    caseState: b.caseState && typeof b.caseState === "object" ? b.caseState : emptyCaseState(),
+    caseState: b.caseState && typeof b.caseState === "object" ? { ...b.caseState, photos: cleanPhotos(b.caseState.photos) } : emptyCaseState(),
     preferredLanguage: LANGS.includes(b.preferredLanguage as PreferredLanguage) ? (b.preferredLanguage as PreferredLanguage) : "auto",
   };
 }

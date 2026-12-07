@@ -14,7 +14,11 @@
   let convs = [];
   let currentConv = null;
   let busy = false;
-  let files = [];        // attached file names (photo upload comes in Task 13)
+  // Photos waiting in the composer: { key, thumb (small dataURL), state: uploading | done | error }.
+  // On send their keys go into caseState.photos and thumbs into conv.thumbs (kept with the conversation).
+  let photos = [];
+  const PHOTO_TYPES = ["image/jpeg", "image/png", "image/webp"];
+  const MAX_PHOTOS = 3, MAX_PHOTO_BYTES = 5 * 1024 * 1024;
   let voiceMode = false; // two-way spoken conversation
   let voiceRun = 0;      // bumps on every start/stop so stale speech callbacks are ignored
   let listening = null;  // active SpeechRecognition
@@ -52,7 +56,7 @@
     if (busy) { toast(tr("wait")); return; }
     stopVoice(); stopDictation();
     currentConv = null;
-    files = [];
+    photos = [];
     $("thread").innerHTML = "";
     renderAttached();
     $("input").value = "";
@@ -85,7 +89,7 @@
     if (busy) { toast(tr("wait")); return; }
     stopVoice(); stopDictation();
     currentConv = c;
-    files = [];
+    photos = [];
     $("thread").innerHTML = c.html;
     renderAttached();
     $("input").value = "";
@@ -286,7 +290,7 @@
     // A new confirm card (or leaving the confirming stage) retires the older ones
     if (blocks.some((b) => b.type === "confirm_card") || currentConv.caseState.stage !== "confirming") retireConfirmCards();
     const talking = voiceMode && run === voiceRun ? speak(plain(res.reply)) : null;
-    await say(res.reply, cards.renderBlocks(blocks, currentConv.caseState, cardLang()));
+    await say(res.reply, cards.renderBlocks(blocks, currentConv.caseState, cardLang(), currentConv.thumbs || {}));
     busy = false;
     saveConv();
     if (talking) { await talking; listen(run); }
@@ -368,18 +372,27 @@
     if (busy) return;
     // A typed "yes" while a confirm card is pending submits it instead of going to the model
     const pending = currentConv && currentConv.caseState.stage === "confirming" && pendingConfirm();
-    if (pending && cards.isYes(text) && !files.length) {
+    if (pending && cards.isYes(text) && !photos.length) {
       addMsg("user", text);
       submitCase(pending);
       return;
     }
     $("main").dataset.mode = "chat";
     hidePromptSearch();
-    ensureConv(text);
-    const full = text + (files.length ? `\nAttached: ${files.join(", ")}` : "");
-    addMsg("user", full);
+    const ready = photos.filter((p) => p.state === "done");
+    const label = ready.length ? cards.strings(cardLang()).photosAttached.replace("{n}", ready.length) : "";
+    ensureConv(text || label);
+    const full = [text, label].filter(Boolean).join("\n");
+    const el = addMsg("user", full);
+    if (ready.length) {
+      currentConv.caseState.photos = (currentConv.caseState.photos || []).concat(ready.map((p) => p.key)).slice(0, MAX_PHOTOS);
+      currentConv.thumbs = currentConv.thumbs || {};
+      ready.forEach((p) => { currentConv.thumbs[p.key] = p.thumb; });
+      el.insertAdjacentHTML("beforeend", cards.thumbsHtml(ready.map((p) => p.thumb), cards.strings(cardLang()).photos));
+      saveConv();
+    }
     currentConv.messages.push({ role: "user", text: full });
-    files = [];
+    photos = [];
     renderAttached();
     // Keep under the API's 40-message cap: drop the oldest turns, starting the window on a user message
     while (currentConv.messages.length > 39) currentConv.messages.splice(0, 2);
@@ -438,7 +451,7 @@
   // ----- Composer -----
   const input = $("input");
   function syncComposer() {
-    const has = input.value.trim().length > 0;
+    const has = input.value.trim().length > 0 || photos.some((p) => p.state === "done");
     $("sendBtn").hidden = !has || voiceMode;
     $("voiceBtn").hidden = has && !voiceMode;
     // Measure the natural height. scrollHeight rounds down, which at fractional zoom levels
@@ -470,7 +483,9 @@
     e.preventDefault();
     if (voiceMode) return;
     const text = input.value.trim();
-    if (!text) return;
+    if (!text && !photos.length) return;
+    if (photos.some((p) => p.state === "uploading")) { toast(cards.strings(cardLang()).photoWait); return; }
+    if (photos.some((p) => p.state === "error")) { toast(cards.strings(cardLang()).photoFailed); return; }
     stopDictation();
     input.value = "";
     syncComposer();
@@ -478,8 +493,39 @@
   });
 
   function renderAttached() {
-    $("attached").innerHTML = files.map((f, i) =>
-      `<span class="file-tag">${esc(f)}<button type="button" data-rm="${i}" aria-label="${esc(tr("remove"))} ${esc(f)}">×</button></span>`).join("");
+    $("attached").innerHTML = photos.map((p, i) =>
+      `<span class="photo-tag ${p.state}">${p.thumb ? `<img src="${esc(p.thumb)}" alt="">` : ""}${p.state === "uploading" ? '<i class="spin" aria-hidden="true"></i>' : ""}<button type="button" data-rm="${i}" aria-label="${esc(tr("remove"))}">×</button></span>`).join("");
+    syncComposer();
+  }
+
+  // Small JPEG preview (stored with the conversation, so it survives a reload)
+  async function makeThumb(file) {
+    try {
+      const bmp = await createImageBitmap(file);
+      const k = 160 / Math.max(bmp.width, bmp.height, 160);
+      const c = document.createElement("canvas");
+      c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k);
+      c.getContext("2d").drawImage(bmp, 0, 0, c.width, c.height);
+      return c.toDataURL("image/jpeg", 0.7);
+    } catch (_) { return ""; }
+  }
+
+  function addPhotos(list) {
+    const s = cards.strings(cardLang());
+    let room = MAX_PHOTOS - ((currentConv && currentConv.caseState.photos) || []).length - photos.length;
+    for (const f of list) {
+      if (!PHOTO_TYPES.includes(f.type) || f.size > MAX_PHOTO_BYTES) { toast(s.photoBadType); continue; }
+      if (room <= 0) { toast(s.photoMax); break; }
+      room--;
+      const p = { key: null, thumb: "", state: "uploading" };
+      photos.push(p);
+      makeThumb(f).then((t) => { p.thumb = t; renderAttached(); });
+      api.uploadPhoto(f).then(
+        (key) => { p.key = key; p.state = "done"; },
+        (err) => { p.state = "error"; toast(err && err.code === "photos_unavailable" ? s.photoUnavailable : s.photoFailed); },
+      ).finally(renderAttached);
+    }
+    renderAttached();
   }
 
   // + menu
@@ -494,10 +540,10 @@
   });
   document.addEventListener("keydown", (e) => { if (e.key === "Escape") toggleMenu(false); });
   $("files").addEventListener("change", (e) => {
-    files = files.concat(Array.from(e.target.files).map((f) => f.name));
+    const list = Array.from(e.target.files);
     e.target.value = "";
-    renderAttached();
     toggleMenu(false);
+    addPhotos(list);
   });
 
   // ----- Search from the prompt bar -----
@@ -855,7 +901,7 @@
     else if (t.dataset.edit) { input.focus(); toast(cards.strings(cardLang()).editHint); }
     else if (t.dataset.say) { input.value = t.dataset.say; $("composer").requestSubmit(); }
     else if (t.dataset.conv) openConv(t.dataset.conv);
-    else if (t.dataset.rm) { files.splice(+t.dataset.rm, 1); renderAttached(); }
+    else if (t.dataset.rm) { photos.splice(+t.dataset.rm, 1); renderAttached(); }
     else if (t.dataset.sug) { input.value = suggestions()[t.dataset.sug]; $("composer").requestSubmit(); }
     else if (t.dataset.view === "home") resetHome();
     else if (t.dataset.view === "reports") openReports();

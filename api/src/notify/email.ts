@@ -58,6 +58,7 @@ export function caseEmail(c: Case, cfg: Pick<EmailConfig, "appUrl" | "secret">, 
   ${row("Category", h(category))}
   ${place ? row("Location", `${h(place)}${loc.landmark ? ` (${h(loc.landmark)})` : ""}<br><a href="${h(map)}" style="color:#2F6FB0">Open in Google Maps</a>`) : ""}
   ${details.map(([k, v]) => row(k, h(v))).join("")}
+  ${c.photos?.length ? row("Photos", `${c.photos.length} attached (open an update link below to view)`) : ""}
   ${row("Submitted", h(mytTime(c.createdAt)))}
   ${c.contact && Object.keys(c.contact).length ? row("Complainant", h(Object.values(c.contact).join(" · "))) : ""}
 </table></td></tr>
@@ -83,6 +84,7 @@ export function caseEmail(c: Case, cfg: Pick<EmailConfig, "appUrl" | "secret">, 
     place ? `Location: ${place}${loc.landmark ? ` (${loc.landmark})` : ""}` : "",
     map ? `Map: ${map}` : "",
     ...details.map(([k, v]) => `${k}: ${v}`),
+    c.photos?.length ? `Photos: ${c.photos.length} attached (open an update link to view)` : "",
     `Submitted: ${mytTime(c.createdAt)}`,
     "",
     "Update the citizen:",

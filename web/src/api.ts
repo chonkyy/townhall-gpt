@@ -1,5 +1,5 @@
 // Typed client for the TownHall GPT API. Exposed to the legacy app.js as window.THApi.
-import type { ApiError, Case, CaseState, ChatRequest, ChatResponse } from "@shared/types";
+import type { ApiError, Case, CaseState, ChatRequest, ChatResponse, UploadResponse } from "@shared/types";
 import { emptyCaseState } from "@shared/types";
 
 export class ApiCallError extends Error {
@@ -38,6 +38,13 @@ export const THApi = {
   createCase: (caseState: CaseState, contact?: { name?: string; phone?: string; email?: string }) =>
     call<Case>("POST", "/api/cases", { caseState, contact }),
   getCase: (ref: string) => call<Case>("GET", "/api/cases/" + encodeURIComponent(ref.trim().toUpperCase()), undefined, 15_000),
+  /** Presigned PUT straight to the private photo bucket. Returns the S3 key to keep in caseState.photos. */
+  uploadPhoto: async (file: File): Promise<string> => {
+    const { key, putUrl } = await call<UploadResponse>("POST", "/api/uploads", { contentType: file.type, size: file.size });
+    const res = await fetch(putUrl, { method: "PUT", headers: { "content-type": file.type }, body: file }).catch(() => null);
+    if (!res || !res.ok) throw new ApiCallError(res?.status ?? 0, "upload_failed", "Photo upload failed");
+    return key;
+  },
   health: () => call<{ ok: boolean; model: string; version: string }>("GET", "/api/health"),
   emptyCaseState,
 };

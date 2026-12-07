@@ -7,12 +7,10 @@ import { makeRef, normalizeRef, REF_RE } from "./ref.js";
 import { getStore, type CaseStore } from "./store.js";
 import { withLazyStatus } from "./status.js";
 import { checkToken, isRespondStatus } from "../notify/token.js";
+import { CaseError } from "./errors.js";
+import { cleanPhotos } from "./photos.js";
 
-export class CaseError extends Error {
-  constructor(public status: number, public code: string, message: string) {
-    super(message);
-  }
-}
+export { CaseError } from "./errors.js";
 
 export interface CreateCaseRequest {
   caseState: CaseState;
@@ -60,7 +58,7 @@ export function buildCase(body: unknown, now: Date, ref: string): Case {
     summary: clip(cs.summary, 500) ?? cs.category!,
     location: cs.location ?? {},
     details: cleanDetails(cs.details),
-    photos: Array.isArray(cs.photos) ? cs.photos.filter((p) => typeof p === "string").slice(0, 3) : [],
+    photos: cleanPhotos(cs.photos),
     routing,
     agencyId: routing.primary.id ?? "bpa",
     contact: cleanContact(b?.contact),

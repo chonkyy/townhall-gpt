@@ -122,11 +122,16 @@ export interface Case {
   contact?: { name?: string; phone?: string; email?: string };
   status: Status;
   events: CaseEvent[];
+  /** Response only (GET /api/cases/{ref}): short-lived presigned GETs, same order as photos. Never stored. */
+  photoUrls?: string[];
 }
+
+export interface UploadResponse { key: string; putUrl: string }
+export const PHOTO_TYPES = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp" } as const;
 
 export interface ApiError { error: { code: string; message: string } }
 
-export const LIMITS = { maxMessageChars: 2000, maxMessages: 40, maxPhotos: 3 } as const;
+export const LIMITS = { maxMessageChars: 2000, maxMessages: 40, maxPhotos: 3, maxPhotoBytes: 5 * 1024 * 1024 } as const;
 
 // Directory data (api/src/data/*.json, design.md §4). Contacts only from verified sources.
 export type StateCode =
