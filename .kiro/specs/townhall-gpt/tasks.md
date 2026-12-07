@@ -121,6 +121,7 @@ Builder: solo, using Claude Code. Spec: `requirements.md`, `design.md`.
   - _Requirements: 4.9, 13.4_
 
 - [x] 15. Polish and hardening (≈2 h). **Done 7 Dec**: contact post-filter (`contactFilter.ts`), footer wording, maxlength, contrast fixes, mobile menu button, contact-request prompt rule; caps (2,000 chars / 40 msgs → 400) and throttling (10 rps / 20 burst) confirmed on the live API; deployed
+- [x] 15A. Agency logos and office maps (7 Dec). `data/agency-directory.csv` gained 6 logo/maps columns; `officeFor(dirId)` adds `logoUrl`, `mapsUrl`, `mapsEmbedUrl` (full-address rows only) and `officeAddress` to `AgencyRef`; the agency card shows the logo (initials badge without a directory row) and an embedded office map
   - Mobile and desktop layout pass, empty and error states, EN/BM UI strings, demo labels and footer, keyboard/contrast check
   - Contact post-filter in the assistant text (design.md §11) if the eval showed leaks
   - Confirm the caps and throttling; `npm run deploy`

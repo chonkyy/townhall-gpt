@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { agencies, councils, directory, getDirEntry } from "./index.js";
-import { CHANNELS, toDirectory } from "./directoryImport.js";
+import { agencies, councils, directory, getDirEntry, officeFor } from "./index.js";
+import { CHANNELS, EMBED_PREFIX, LOGO_PREFIX, MAPS_PREFIX, toDirectory } from "./directoryImport.js";
 import { route } from "../routing/route.js";
 import type { RoutingResult } from "../shared/types.js";
 
@@ -51,5 +51,30 @@ describe("agency directory import", () => {
     }) as RoutingResult;
     expect(r.primary.id).toBe("mbpj");
     expect(r.primary.delivery).toMatchObject({ dirId: "SGR-002", channel: "Email", address: "aduan@mbpj.gov.my", hub: "SISPAA" });
+    expect(r.primary.logoUrl).toContain(LOGO_PREFIX);
+    expect(r.primary.mapsEmbedUrl).toContain("output=embed");
+  });
+
+  it("every row has a Google favicon logo and Google Maps links", () => {
+    for (const e of imported) {
+      expect(e.logoUrl, e.id).toMatch(new RegExp(`^${LOGO_PREFIX.replace(/[?.]/g, "\\$&")}`));
+      expect(e.mapsUrl?.startsWith(MAPS_PREFIX), e.id).toBe(true);
+      expect(e.mapsEmbedUrl?.startsWith(EMBED_PREFIX) && e.mapsEmbedUrl.includes("output=embed"), e.id).toBe(true);
+    }
+    expect(getDirEntry("JHR-001")!.logoUrl).toContain("domain=www.mbjb.gov.my");
+  });
+
+  it("rejects logo/map URLs that are not the expected Google ones", () => {
+    const [header, row] = csv.split(/\r?\n/);
+    const bad = row.replace(/https:\/\/www\.google\.com\/s2\/favicons\?[^,]*/, "javascript:alert(1)");
+    expect(toDirectory(`${header}\n${bad}`)[0].logoUrl).toBeUndefined();
+  });
+
+  it("officeFor embeds the map only when the listing had a full address", () => {
+    expect(officeFor("JHR-001")).toMatchObject({ officeAddress: expect.stringContaining("Menara MBJB"), mapsEmbedUrl: expect.stringContaining("output=embed") });
+    const nameOnly = officeFor("JHR-033");
+    expect(nameOnly.mapsUrl).toBeDefined();
+    expect(nameOnly.mapsEmbedUrl).toBeUndefined();
+    expect(officeFor(undefined)).toEqual({});
   });
 });

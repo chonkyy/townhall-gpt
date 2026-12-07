@@ -58,6 +58,12 @@ export function deriveHandoff(channel: DeliveryChannel, address: string, fallbac
   return Object.keys(out).length ? out : undefined;
 }
 
+export const LOGO_PREFIX = "https://www.google.com/s2/favicons?";
+export const MAPS_PREFIX = "https://www.google.com/maps/";
+export const EMBED_PREFIX = "https://maps.google.com/maps?";
+const safeUrl = (v: string | undefined, prefix: string, must = "") =>
+  v && v.startsWith(prefix) && v.includes(must) && !/[\s"'<>]/.test(v) ? v : undefined;
+
 export function toDirectory(csvText: string): DirectoryEntry[] {
   const [header, ...rows] = parseCsv(csvText);
   const col = (name: string) => {
@@ -72,6 +78,8 @@ export function toDirectory(csvText: string): DirectoryEntry[] {
     portal: col("Complaint Portal / App"), address: col("Address"), hours: col("Operating Hours"), source: col("Source URL"),
     notes: col("Notes"), channel: col("Delivery Channel"), hub: col("Hub System"), hubSource: col("Hub Source"),
     dAddress: col("Delivery Address"), dNotes: col("Delivery Notes"), dCheck: col("Delivery Check"),
+    logoDomain: col("Logo Domain"), logoSource: col("Logo Source"), logoUrl: col("Logo URL"),
+    mapsUrl: col("Google Maps URL"), mapsEmbed: col("Maps Embed URL"), mapsBasis: col("Maps Query Basis"),
   };
 
   return rows.map((r) => {
@@ -107,6 +115,14 @@ export function toDirectory(csvText: string): DirectoryEntry[] {
       ["hours", C.hours], ["sourceUrl", C.source], ["notes", C.notes], ["hubSource", C.hubSource], ["deliveryCheck", C.dCheck],
     ];
     for (const [k, i] of optional) { const v = get(i); if (v) (entry as unknown as Record<string, string>)[k] = v; }
+    // Logo and map URLs end up in <img src> / <iframe src>: keep only the expected Google URLs.
+    const logoDomain = get(C.logoDomain), logoSource = get(C.logoSource), mapsBasis = get(C.mapsBasis);
+    const logoUrl = safeUrl(get(C.logoUrl), LOGO_PREFIX);
+    const mapsUrl = safeUrl(get(C.mapsUrl), MAPS_PREFIX);
+    const mapsEmbedUrl = safeUrl(get(C.mapsEmbed), EMBED_PREFIX, "output=embed");
+    Object.assign(entry,
+      logoDomain ? { logoDomain } : {}, logoSource ? { logoSource } : {}, logoUrl ? { logoUrl } : {},
+      mapsUrl ? { mapsUrl } : {}, mapsEmbedUrl ? { mapsEmbedUrl } : {}, mapsBasis ? { mapsQueryBasis: mapsBasis } : {});
     return entry;
   });
 }

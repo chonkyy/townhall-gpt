@@ -1,4 +1,4 @@
-import type { Agency, Council, Delivery, DirectoryEntry, Schedule, StateInfo } from "../shared/types.js";
+import type { Agency, Council, Delivery, DirectoryEntry, OfficeInfo, Schedule, StateInfo } from "../shared/types.js";
 import agenciesJson from "./agencies.json";
 import statesJson from "./states.json";
 import councilsJson from "./councils.json";
@@ -22,6 +22,19 @@ export const deliveryFor = (dirId?: string): Delivery | undefined => {
   if (!d) return undefined;
   const { notes: _notes, ...rest } = d;
   return rest;
+};
+
+/** Logo and office map for an agency card. The embed is left out when the map query had no usable
+ *  address (name + state only), because the pin may be wrong; the card then shows the link only. */
+export const officeFor = (dirId?: string): Partial<OfficeInfo> => {
+  const e = dirId ? dirById.get(dirId) : undefined;
+  if (!e) return {};
+  const out: Partial<OfficeInfo> = {};
+  if (e.logoUrl) out.logoUrl = e.logoUrl;
+  if (e.mapsUrl) out.mapsUrl = e.mapsUrl;
+  if (e.mapsEmbedUrl && e.mapsQueryBasis === "name + address") out.mapsEmbedUrl = e.mapsEmbedUrl;
+  if (e.address) out.officeAddress = e.address;
+  return out;
 };
 
 const agencyById = new Map(agencies.map((a) => [a.id, a]));

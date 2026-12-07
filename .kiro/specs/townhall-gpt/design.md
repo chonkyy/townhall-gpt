@@ -143,7 +143,7 @@ type Status = 'SUBMITTED'|'ROUTED'|'RECEIVED'|'IN_PROGRESS'|'RESOLVED'|'REJECTED
 ```
 
 **Agency directory and delivery channels (7 Dec):**
-- Source: `data/agency-directory.csv` (the "Directory" sheet, 432 rows; columns A–R as researched, plus Delivery Channel, Hub System, Hub Source, Delivery Address, Delivery Notes, Delivery Check). Missing values are `NOT FOUND`.
+- Source: `data/agency-directory.csv` (the "Directory" sheet, 432 rows; columns A–R as researched, plus Delivery Channel, Hub System, Hub Source, Delivery Address, Delivery Notes, Delivery Check, then Logo Domain, Logo Source, Logo URL, Google Maps URL, Maps Embed URL, Maps Query Basis for the agency card). Missing values are `NOT FOUND`.
 - `npx tsx scripts/import-directory.ts` regenerates `api/src/data/directory.json` (`DirectoryEntry[]`). A test fails if the JSON is out of sync with the CSV.
 - `agencies.json` / `councils.json` stay the routing data. Each entry may carry `dirId` (e.g. `mbpj → SGR-002`, `air-selangor → SGR-032`). 85 of 101 entries are linked; national agencies link to their HQ or operator row. No routing rule reads it.
 - `route()` copies the linked row's delivery into `AgencyRef.delivery`: `{ dirId, channel, hub, address, needsCheck, handoff?: { url?, tel?, whatsapp? } }`. `needsCheck` = "Delivery Check" starts with "Needs manual check". Delivery Notes are not sent to the browser.
@@ -267,7 +267,7 @@ A completed complaint is about 8 turns × about 1.4 Converse calls, with about 4
 - **Track = "My reports" view:** ref input, recent refs (localStorage), list with status pills and progress, and a detail view with the timeline (`.steps`), events (`.feed`) and "Handled by" (agency, never an officer). Polls every 10 s.
 - **Who handles this?:** agency directory from `GET /api/agencies` (Day 3). Until then, static examples with no contacts.
 - **Agency response page** (replaces the Agency Inbox view): `/respond/{ref}` from the case email buttons; case summary, chosen status, note, Submit, "Demo agency view" banner (§4 "Agency email loop").
-- **Style:** the teammate's dark theme (tokens in `styles.css` `:root`, Source Serif 4 + Inter, accent `#CF7B59`) and their own question-mark logo. **No government crests, logos or Jata Negara.** Everything is labelled as a demo.
+- **Style:** the teammate's dark theme (tokens in `styles.css` `:root`, Source Serif 4 + Inter, accent `#CF7B59`) and their own question-mark logo. **No Jata Negara or government crests as app branding.** Agency cards may show each agency's website favicon (Google favicon service) as an identifier, plus a Google Maps embed of the office. Everything is labelled as a demo.
 
 ## 8. Infra (CDK, `infra/lib/stack.ts`)
 `TownhallGptStack` in `ap-southeast-5`:

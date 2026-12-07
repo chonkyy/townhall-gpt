@@ -30,7 +30,7 @@ const T = {
     contactHint: "Only if you want the agency to reach you. Never your IC, bank or password details.",
     name: "Name", phone: "Phone", email: "Email", submit: "Submit", edit: "Edit", photos: "Photos",
     photosAttached: "📷 {n} photo(s) attached", photoBadType: "Only JPG, PNG or WebP photos up to 5 MB.", photoMax: "You can attach up to 3 photos.", photoFailed: "A photo didn't upload. Remove it and try again.", photoWait: "Wait for the photos to finish uploading.", photoUnavailable: "Photo uploads aren't available right now.",
-    typeYes: "Tap Submit, or type \"yes\".", replaced: "Replaced by a newer summary below.", editHint: "Tell me what to change in the box below.", allDetails: "All details", demo: "Demo",
+    typeYes: "Tap Submit, or type \"yes\".", replaced: "Replaced by a newer summary below.", editHint: "Tell me what to change in the box below.", allDetails: "All details", demo: "Demo", officeLocation: "Office location", openMap: "Open in Google Maps", demoMapNote: "Location from public listings (demo).",
   },
   ms: {
     deliveredVia: "Dihantar melalui", trackedIn: "dijejak dalam {hub}",
@@ -51,7 +51,7 @@ const T = {
     contactHint: "Hanya jika anda mahu agensi menghubungi anda. Jangan beri nombor IC, bank atau kata laluan.",
     name: "Nama", phone: "Telefon", email: "E-mel", submit: "Hantar", edit: "Ubah", photos: "Gambar",
     photosAttached: "📷 {n} gambar dilampirkan", photoBadType: "Hanya gambar JPG, PNG atau WebP sehingga 5 MB.", photoMax: "Anda boleh lampirkan sehingga 3 gambar.", photoFailed: "Satu gambar gagal dimuat naik. Buang dan cuba lagi.", photoWait: "Tunggu sehingga gambar selesai dimuat naik.", photoUnavailable: "Muat naik gambar tidak tersedia sekarang.",
-    typeYes: "Tekan Hantar, atau taip \"ya\".", replaced: "Diganti oleh ringkasan baharu di bawah.", editHint: "Beritahu saya apa yang perlu diubah di kotak bawah.", allDetails: "Semua butiran", demo: "Demo",
+    typeYes: "Tekan Hantar, atau taip \"ya\".", replaced: "Diganti oleh ringkasan baharu di bawah.", editHint: "Beritahu saya apa yang perlu diubah di kotak bawah.", allDetails: "Semua butiran", demo: "Demo", officeLocation: "Lokasi pejabat", openMap: "Buka di Google Maps", demoMapNote: "Lokasi daripada senarai awam (demo).",
   },
   zh: {
     deliveredVia: "提交方式", trackedIn: "通过 {hub} 追踪",
@@ -72,7 +72,7 @@ const T = {
     contactHint: "仅在您希望机构联系您时填写。切勿提供身份证、银行或密码信息。",
     name: "姓名", phone: "电话", email: "电邮", submit: "提交", edit: "修改", photos: "照片",
     photosAttached: "📷 已附上 {n} 张照片", photoBadType: "仅限 5 MB 以内的 JPG、PNG 或 WebP 照片。", photoMax: "最多可附上 3 张照片。", photoFailed: "有一张照片上传失败，请移除后重试。", photoWait: "请等待照片上传完成。", photoUnavailable: "目前无法上传照片。",
-    typeYes: "点击提交，或输入“是”。", replaced: "已被下方较新的摘要取代。", editHint: "请在下方输入框告诉我需要修改的内容。", allDetails: "全部详情", demo: "演示",
+    typeYes: "点击提交，或输入“是”。", replaced: "已被下方较新的摘要取代。", editHint: "请在下方输入框告诉我需要修改的内容。", allDetails: "全部详情", demo: "演示", officeLocation: "办公地点", openMap: "在 Google 地图中打开", demoMapNote: "位置来自公开资料（演示）。",
   },
   ta: {
     deliveredVia: "அனுப்பும் வழி", trackedIn: "{hub} இல் கண்காணிக்கப்படும்",
@@ -93,7 +93,7 @@ const T = {
     contactHint: "நிறுவனம் உங்களைத் தொடர்பு கொள்ள வேண்டுமெனில் மட்டும். அடையாள அட்டை, வங்கி அல்லது கடவுச்சொல் விவரங்களை ஒருபோதும் தர வேண்டாம்.",
     name: "பெயர்", phone: "தொலைபேசி", email: "மின்னஞ்சல்", submit: "சமர்ப்பி", edit: "திருத்து", photos: "படங்கள்",
     photosAttached: "📷 {n} படம்(கள்) இணைக்கப்பட்டன", photoBadType: "5 MB வரையிலான JPG, PNG அல்லது WebP படங்கள் மட்டும்.", photoMax: "அதிகபட்சம் 3 படங்களை இணைக்கலாம்.", photoFailed: "ஒரு படம் பதிவேற்றப்படவில்லை. அதை அகற்றி மீண்டும் முயலவும்.", photoWait: "படங்கள் பதிவேற்றம் முடியும் வரை காத்திருக்கவும்.", photoUnavailable: "இப்போது படங்களைப் பதிவேற்ற முடியாது.",
-    typeYes: "சமர்ப்பி என்பதைத் தட்டவும், அல்லது \"ஆம்\" என்று தட்டச்சு செய்யவும்.", replaced: "கீழே உள்ள புதிய சுருக்கத்தால் மாற்றப்பட்டது.", editHint: "எதை மாற்ற வேண்டும் என்று கீழே உள்ள பெட்டியில் சொல்லுங்கள்.", allDetails: "அனைத்து விவரங்கள்", demo: "டெமோ",
+    typeYes: "சமர்ப்பி என்பதைத் தட்டவும், அல்லது \"ஆம்\" என்று தட்டச்சு செய்யவும்.", replaced: "கீழே உள்ள புதிய சுருக்கத்தால் மாற்றப்பட்டது.", editHint: "எதை மாற்ற வேண்டும் என்று கீழே உள்ள பெட்டியில் சொல்லுங்கள்.", allDetails: "அனைத்து விவரங்கள்", demo: "டெமோ", officeLocation: "அலுவலக இருப்பிடம்", openMap: "Google Maps-இல் திற", demoMapNote: "பொதுப் பட்டியல்களிலிருந்து இருப்பிடம் (டெமோ).",
   },
 } satisfies Record<Lang, Record<string, string>>;
 type Strings = (typeof T)["en"];
@@ -169,6 +169,32 @@ function blockedChannel(a: AgencyRef, s: Strings): string {
     ${url ? `<a class="btn primary" href="${esc(url)}" target="_blank" rel="noopener noreferrer">${esc(s.openPortal)}</a>` : ""}`;
 }
 
+// ---------- Logo and office map (data/agency-directory.csv logo/maps columns) ----------
+/** "Majlis Bandaraya Johor Bahru (MBJB)" → "MB"; "Tenaga Nasional Berhad" → "TN". */
+const initials = (name: string) => {
+  const abbr = name.match(/\(([A-Z][A-Za-z@&]{1,})\)/)?.[1];
+  const src = abbr ?? name.split(/\s+/).filter((w) => /^[A-Z]/.test(w)).map((w) => w[0]).join("");
+  return (src || name).replace(/[^A-Za-z]/g, "").slice(0, 2).toUpperCase();
+};
+/** Agency favicon, or an initials badge when the agency has no directory row. */
+const agencyLogo = (a: AgencyRef, small = false) => a.logoUrl
+  ? `<img class="agency-logo${small ? " sm" : ""}" src="${esc(a.logoUrl)}" alt="" loading="lazy" referrerpolicy="no-referrer">`
+  : `<span class="agency-initials${small ? " sm" : ""}" aria-hidden="true">${esc(initials(a.name))}</span>`;
+const mapLink = (a: AgencyRef, s: Strings) => a.mapsUrl
+  ? `<a class="btn map-link" href="${esc(a.mapsUrl)}" target="_blank" rel="noopener noreferrer">${esc(s.openMap)}</a>` : "";
+/** Office address, embedded map (only when the listing had a full address) and a Google Maps link. */
+function officeMap(a: AgencyRef, s: Strings): string {
+  if (!a.mapsUrl && !a.officeAddress) return "";
+  const embed = a.mapsEmbedUrl
+    ? `<iframe class="agency-map" src="${esc(a.mapsEmbedUrl)}" title="${esc(`${s.officeLocation}: ${a.name}`)}" loading="lazy" referrerpolicy="no-referrer-when-downgrade" allowfullscreen></iframe>` : "";
+  return `<div class="agency-office">
+    <div class="dim small">${esc(s.officeLocation)}</div>
+    ${a.officeAddress ? `<p class="office-address small">${esc(a.officeAddress)}</p>` : ""}
+    ${embed}
+    <div class="office-actions">${mapLink(a, s)}<span class="dim small">${esc(s.demoMapNote)}</span></div>
+  </div>`;
+}
+
 // ---------- Cards ----------
 export function emergencyBanner(b: Extract<UIBlock, { type: "emergency" }>, lang?: string): string {
   const s = strings(lang);
@@ -191,15 +217,16 @@ export function agencyCard(r: RoutingResult, lang?: string): string {
   // Reasons read "Damage on a town road in SS2 → <agency name>": the name is already the heading
   const reason = (r.reason ?? "").replace(/\s*→\s*(.+)$/, (m, to: string) => (p.name.includes(to.trim()) ? "" : m));
   const secondary = (r.secondary ?? []).map((a) =>
-    `<div class="agency-sec"><div class="row"><strong>${esc(a.name)}</strong>${levelPill(a.level, s)}</div>${contactList(a, s, 2)}</div>`).join("");
+    `<div class="agency-sec"><div class="row">${agencyLogo(a, true)}<strong>${esc(a.name)}</strong>${levelPill(a.level, s)}</div>${contactList(a, s, 2)}${a.mapsUrl ? `<div class="office-actions">${mapLink(a, s)}</div>` : ""}</div>`).join("");
   return `<div class="card agency-card${r.notSubmittable ? " not-applicable" : ""}">
     ${r.notSubmittable ? `<p class="na-note">${esc(s.notApplicable)}</p>` : ""}
-    <div class="row agency-head"><h3>${esc(p.name)}</h3></div>
+    <div class="row agency-head">${agencyLogo(p)}<h3>${esc(p.name)}</h3></div>
     <div class="badges">${levelPill(p.level, s)}${r.notSubmittable ? "" : badge}</div>
     ${reason ? `<p class="agency-reason"><span class="dim">${esc(s.why)}:</span> ${esc(reason)}</p>` : ""}
     ${r.notSubmittable ? "" : deliveredVia(p, s)}
     ${!r.notSubmittable && isBlockedChannel(p.delivery) ? blockedChannel(p, s) : ""}
     ${primaryContacts || (r.notSubmittable || isBlockedChannel(p.delivery) ? "" : `<p class="dim small">${esc(s.noContacts)}</p>`)}
+    ${officeMap(p, s)}
     ${secondary ? `<div class="agency-also"><div class="dim small">${esc(s.also)}</div>${secondary}</div>` : ""}
   </div>`;
 }

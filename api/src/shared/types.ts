@@ -11,7 +11,16 @@ export type Category =
   | "telco_internet_courier" | "jpj" | "lost_mykad" | "online_scam" | "event_road_closure" | "police_non_emergency"
   | "lost_items" | "abandoned_vehicle" | "flooding" | "taxi_ehailing_bus" | "no_action_escalation" | "family_personal" | "other";
 
-export type AgencyRef = { id?: string; name: string; level: Level; contacts: Contact[]; website?: string; delivery?: Delivery };
+export type AgencyRef = {
+  id?: string; name: string; level: Level; contacts: Contact[]; website?: string; delivery?: Delivery;
+} & Partial<OfficeInfo>;
+/** Logo and office map for an agency card (data/agency-directory.csv logo/maps columns). */
+export interface OfficeInfo {
+  logoUrl: string;             // Google favicon service URL for the agency's site
+  mapsUrl: string;             // "Open in Google Maps"
+  mapsEmbedUrl: string;        // only when the map query used the full address
+  officeAddress: string;
+}
 
 // How a case reaches the agency (data/agency-directory.csv, "Delivery" columns).
 export type DeliveryChannel =
@@ -170,4 +179,6 @@ export interface DirectoryEntry {
   sourceUrl?: string; notes?: string;
   delivery: Delivery;
   hubSource?: string; deliveryCheck?: string;
+  logoDomain?: string; logoSource?: string; logoUrl?: string;
+  mapsUrl?: string; mapsEmbedUrl?: string; mapsQueryBasis?: string;
 }
