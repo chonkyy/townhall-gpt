@@ -714,3 +714,43 @@ a.chip.contact:hover .ck { color: var(--accent-soft); }
   .composer::before, .composer.ext-open::before { background: var(--panel); -webkit-backdrop-filter: none; backdrop-filter: none; }
   .composer::before { border-color: #8A8A8A; }
 }
+
+/* ===== Sidebar sections (Recent Reports, Recent Chats): each in its own glass container, closed on load.
+   They open downward like the + menu (Figma riff "ai-dock"): app.js grows .dock-body from 0 with the same spring,
+   which uncovers the list like a wipe; a hairline divider fades in under the heading and the rows settle in. */
+.side-dock {
+  position: relative; margin-top: 12px; border-radius: 16px; overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, .08);
+  background: var(--glass-fill), rgba(48, 48, 48, .3);
+  box-shadow: var(--glass-edge);
+  transition: border-color .3s, box-shadow .3s, background .3s;
+}
+.side-dock + .side-dock { margin-top: 10px; }
+.side-dock.open {
+  border-color: rgba(254, 210, 195, .16);
+  background: radial-gradient(130% 100% at 50% 0%, transparent 70%, rgba(204, 90, 52, .1) 88%, rgba(217, 119, 87, .16) 100%), var(--glass-fill), rgba(34, 34, 34, .6);
+  box-shadow: inset 0 -30px 30px -24px rgba(217, 119, 87, .2), var(--glass-edge);
+}
+.side-dock .side-head { padding: 11px 12px; }
+.side-dock .dock-body { position: relative; overflow: hidden; }
+.side-dock .dock-body::before {
+  content: ""; position: absolute; left: 0; right: 0; top: 0; height: 1px; background: rgba(255, 255, 255, .1);
+  opacity: 0; transition: opacity .2s ease-in-out;
+}
+.side-dock.open .dock-body::before { opacity: 1; transition-delay: .1s; }
+.side-dock .recent-reports, .side-dock .recent { padding: 6px; }
+.side-dock .recent { flex: none; max-height: 40vh; overflow-y: auto; }
+.lang-box { margin-top: auto; }
+.side-dock.rows-in .dock-body > div > * { animation: dock-row-in .45s cubic-bezier(.22, 1, .36, 1) both; }
+.side-dock.rows-in .dock-body > div > :nth-child(2) { animation-delay: .05s; }
+.side-dock.rows-in .dock-body > div > :nth-child(3) { animation-delay: .1s; }
+.side-dock.rows-in .dock-body > div > :nth-child(4) { animation-delay: .15s; }
+.side-dock.rows-in .dock-body > div > :nth-child(n+5) { animation-delay: .2s; }
+.side-head .chev { transition: transform .45s cubic-bezier(.34, 1.56, .64, 1); }
+@media (prefers-reduced-motion: reduce) {
+  .side-dock.rows-in .dock-body > div > * { animation: glass-fade .2s ease-out both; }
+  .side-head .chev { transition: none; }
+}
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  .side-dock, .side-dock.open { background: var(--panel); }
+}

@@ -40,11 +40,15 @@
       </nav>
 
       <!-- Recent reports (replaces the old "My reports" button); View all opens the full list in the main area -->
-      <button type="button" class="side-label side-head" data-section="reports" aria-expanded="true" aria-controls="sideReports"><span class="hl-pill" id="lblReports" data-i18n="recentReports">Recent Reports</span><svg class="chev" aria-hidden="true"><use href="#i-chev"/></svg></button>
-      <div class="recent-reports" id="sideReports"></div>
+      <section class="side-dock">
+        <button type="button" class="side-label side-head closed" data-section="reports" aria-expanded="false" aria-controls="sideReports"><span class="hl-pill" id="lblReports" data-i18n="recentReports">Recent Reports</span><svg class="chev" aria-hidden="true"><use href="#i-chev"/></svg></button>
+        <div class="dock-body" hidden><div class="recent-reports" id="sideReports"></div></div>
+      </section>
 
-      <button type="button" class="side-label side-head" data-section="chats" aria-expanded="true" aria-controls="recentList"><span class="hl-pill" id="lblChats" data-i18n="recents">Recent Chats</span><svg class="chev" aria-hidden="true"><use href="#i-chev"/></svg></button>
-      <div class="recent" id="recentList"></div>
+      <section class="side-dock">
+        <button type="button" class="side-label side-head closed" data-section="chats" aria-expanded="false" aria-controls="recentList"><span class="hl-pill" id="lblChats" data-i18n="recents">Recent Chats</span><svg class="chev" aria-hidden="true"><use href="#i-chev"/></svg></button>
+        <div class="dock-body" hidden><div class="recent" id="recentList"></div></div>
+      </section>
 
       <label class="lang-box lbl">
         <span class="dim" data-i18n="language">Language</span>

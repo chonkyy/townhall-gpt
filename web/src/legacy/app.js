@@ -1106,28 +1106,41 @@
     } else if (e.key === "Enter") { e.preventDefault(); runSearchItem(sSel); }
   });
 
-  // ----- Collapsible sidebar sections: Recent Reports / Recent Chats (the choice is remembered) -----
+  // ----- Sidebar sections: Recent Reports / Recent Chats, each in its own glass container, closed on load -----
+  // Opening works like the + menu (Figma riff "ai-dock"), downward: the container's body grows from 0 with the same
+  // spring (450ms open, 360ms close), uncovering the list like a wipe, a divider fades in and the rows settle in.
   const SECTIONS = { reports: "sideReports", chats: "recentList" };
-  const SEC_KEY = "thgpt.sections.v1";
-  const closedSections = () => { try { return JSON.parse(localStorage.getItem(SEC_KEY) || "{}"); } catch (_) { return {}; } };
-  function setSection(name, open, save = true) {
-    const body = $(SECTIONS[name]), head = document.querySelector('[data-section="' + name + '"]');
-    if (!body || !head) return;
-    body.hidden = !open;
+  const secAnim = {};
+  const isSectionOpen = (name) => !!document.querySelector('[data-section="' + name + '"][aria-expanded="true"]');
+  function setSection(name, open) {
+    const list = $(SECTIONS[name]), head = document.querySelector('[data-section="' + name + '"]');
+    if (!list || !head || isSectionOpen(name) === open) return;
+    const wrap = list.parentElement, dock = head.closest(".side-dock");
     head.setAttribute("aria-expanded", String(open));
     head.classList.toggle("closed", !open);
-    if (save) {
-      const s = closedSections(); s[name] = !open;
-      try { localStorage.setItem(SEC_KEY, JSON.stringify(s)); } catch (_) {}
-    }
+    dock.classList.toggle("open", open);
+    cancelAnimationFrame(secAnim[name]);
+    const from = wrap.hidden ? 0 : wrap.getBoundingClientRect().height;
+    wrap.hidden = false;
+    const to = open ? list.offsetHeight : 0;
+    if (open) { dock.classList.add("rows-in"); setTimeout(() => dock.classList.remove("rows-in"), 800); }
+    const ms = reduceMotion() ? 0 : open ? 450 : 360, ease = open ? EASE_OUT : EASE_IN, t0 = performance.now();
+    const step = (now) => {
+      const k = ms ? Math.min(1, (now - t0) / ms) : 1;
+      wrap.style.height = Math.max(0, from + (to - from) * ease(k)).toFixed(2) + "px";
+      if (k < 1) { secAnim[name] = requestAnimationFrame(step); return; }
+      if (open) wrap.style.height = ""; // natural height again, so list updates resize it
+      else wrap.hidden = true;
+    };
+    secAnim[name] = requestAnimationFrame(step);
   }
-  const toggleSection = (name) => setSection(name, $(SECTIONS[name]).hidden);
+  const toggleSection = (name) => setSection(name, !isSectionOpen(name));
   // A search that lights up something inside a minimized section opens it (without changing the saved choice)
   function openSectionsFor(els) {
     els.forEach((el) => {
       if (!el) return;
-      if (el.closest("#sideReports")) setSection("reports", true, false);
-      if (el.closest("#recentList")) setSection("chats", true, false);
+      if (el.closest("#sideReports")) setSection("reports", true);
+      if (el.closest("#recentList")) setSection("chats", true);
     });
   }
 
@@ -1216,7 +1229,6 @@
 
   restore();
   $("langSelect").value = lang;
-  { const cs = closedSections(); Object.keys(SECTIONS).forEach((n) => setSection(n, !cs[n], false)); }
   applyLang();
   // Deep link: /track/TH-YYYYMMDD-XXXX (read before show() resets the path)
   const deep = location.pathname.match(/^\/track\/([^/]+)/);
