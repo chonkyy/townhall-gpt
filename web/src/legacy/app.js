@@ -579,16 +579,25 @@
   }
 
   // + menu
-  // Opens with the dock reveal (CSS). Closing plays a short collapse first, then hides.
+  // The prompt bar grows upward into the panel: --ext (the panel's height) drives the bar's background layers in
+  // styles.css. Closing shrinks it back first, then hides the panel.
   let menuCloseTimer;
   function toggleMenu(open) {
-    const m = $("plusMenu");
+    const m = $("plusMenu"), c = $("composer");
     clearTimeout(menuCloseTimer);
     $("plusBtn").setAttribute("aria-expanded", String(open));
-    if (open) { m.classList.remove("closing"); m.hidden = false; return; }
+    if (open) {
+      m.classList.remove("closing");
+      m.hidden = false;
+      c.style.setProperty("--ext", m.offsetHeight + "px"); // reading the height also commits the closed state, so it transitions
+      c.classList.add("ext-open");
+      return;
+    }
     if (m.hidden || m.classList.contains("closing")) return;
     m.classList.add("closing");
-    menuCloseTimer = setTimeout(() => { m.hidden = true; m.classList.remove("closing"); }, 280);
+    c.classList.remove("ext-open");
+    c.style.removeProperty("--ext");
+    menuCloseTimer = setTimeout(() => { m.hidden = true; m.classList.remove("closing"); }, 360);
   }
   $("plusBtn").addEventListener("click", (e) => { e.stopPropagation(); toggleMenu($("plusMenu").hidden); });
   document.addEventListener("click", (e) => {
