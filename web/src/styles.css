@@ -10,7 +10,7 @@
 
   --text: #ECECEC;
   --white: #F5F5F5;
-  --dim: #A8A8A8;
+  --dim: #B0B0B0;
   --line: #272727;
   --muted-line: #5A5A5A;
 
@@ -176,8 +176,8 @@ button { font: inherit; color: inherit; cursor: pointer; border: 0; background: 
 .report-item { display: block; width: 100%; text-align: left; background: var(--panel); border-radius: 16px; padding: 14px 18px; }
 .report-item:hover { background: var(--panel-hover); }
 .row { display: flex; justify-content: space-between; gap: 10px; align-items: center; }
-.pill { font-size: 12px; font-weight: 500; padding: 2px 12px; border-radius: 999px; background: var(--panel-hover); color: var(--accent-soft); white-space: nowrap; }
-.pill.done { background: var(--accent); color: var(--white); }
+.pill { font-size: 12px; font-weight: 500; padding: 2px 12px; border-radius: 999px; background: var(--panel-hover); color: #E6A68A; white-space: nowrap; }
+.pill.done { background: var(--accent); color: var(--on-accent); }
 .pill.wait { background: var(--accent-soft); color: var(--on-accent); }
 .back { color: var(--dim); margin-bottom: 14px; font-weight: 500; }
 .back:hover { color: var(--text); }
@@ -205,7 +205,7 @@ button { font: inherit; color: inherit; cursor: pointer; border: 0; background: 
 @media (max-width: 800px) {
   .sidebar { position: fixed; z-index: 10; inset: 0 auto 0 0; transform: translateX(-100%); transition: transform .25s; }
   .sidebar.open { transform: none; }
-  .menu-btn { display: block; }
+  .menu-btn { display: block; background: var(--bg); }
   .hero { font-size: 36px; }
   .hero-logo { width: 96px; height: 96px; }
   .kv { grid-template-columns: 1fr; }

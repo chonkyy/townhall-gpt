@@ -3,6 +3,7 @@ import type { DocumentType } from "@smithy/types";
 import { LIMITS, emptyCaseState, type ChatRequest, type CaseState, type ChatResponse, type PreferredLanguage, type UIBlock } from "../shared/types.js";
 import { converse } from "./bedrock.js";
 import { redact } from "./redact.js";
+import { filterContacts } from "./contactFilter.js";
 import { dynamicPrompt, staticPrompt } from "./systemPrompt.js";
 import { runTool, toolConfig, type ToolContext } from "./tools.js";
 import { isBlockedChannel } from "../shared/delivery.js";
@@ -161,5 +162,9 @@ export async function chat(req: ChatRequest): Promise<ChatResponse & { model: st
     if (!blocks.length) throw new Error("Model returned no reply");
     reply = FALLBACK_REPLY[ctx.caseState.lang ?? "en"];
   }
+  const lang = ctx.caseState.lang ?? (req.preferredLanguage !== "auto" ? req.preferredLanguage : "en");
+  const filtered = filterContacts(reply, clean.filter((m) => m.role === "user").map((m) => m.text), lang);
+  if (filtered.removed) console.warn(`contact filter removed ${filtered.removed} item(s) from the reply`);
+  reply = filtered.text;
   return { reply, blocks, caseState: ctx.caseState, model, toolCalls };
 }

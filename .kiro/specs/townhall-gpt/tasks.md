@@ -120,7 +120,7 @@ Builder: solo, using Claude Code. Spec: `requirements.md`, `design.md`.
   - Save the accuracy number for the deck
   - _Requirements: 4.9, 13.4_
 
-- [ ] 15. Polish and hardening (≈2 h)
+- [x] 15. Polish and hardening (≈2 h). **Done 7 Dec**: contact post-filter (`contactFilter.ts`), footer wording, maxlength, contrast fixes, mobile menu button, contact-request prompt rule; caps (2,000 chars / 40 msgs → 400) and throttling (10 rps / 20 burst) confirmed on the live API; deployed
   - Mobile and desktop layout pass, empty and error states, EN/BM UI strings, demo labels and footer, keyboard/contrast check
   - Contact post-filter in the assistant text (design.md §11) if the eval showed leaks
   - Confirm the caps and throttling; `npm run deploy`
