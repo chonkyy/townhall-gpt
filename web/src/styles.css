@@ -614,46 +614,53 @@ a.chip.contact:hover .ck { color: var(--accent-soft); }
   .composer, .rr-card, .rr-card:hover { background: var(--panel); }
   .composer::after, .rr-card::after { display: none; }
 }
-/* ===== + menu: a small "pocket" grows up out of the prompt bar's top-left corner (Figma riff "ai-dock", Claude palette)
-   The bar's glass fill lives on .composer::before and its rim on ::after. While the pocket is out (.pocket), app.js builds
-   the outline of bar + pocket as one path (rounded corners, a concave curve where the pocket meets the bar), clips the glass
-   to it (--pocket-clip, a CSS path()) and strokes it in an inline <svg class="pocket-rim">, frame by frame as it grows:
-   450ms spring cubic-bezier(.3,1.18,.5,1) out, 360ms cubic-bezier(.5,0,.2,1) back. The composer's own box never changes
-   size, so nothing else on the page moves. Rows settle in from 7px below out of a blur, 50ms apart. */
-.composer { isolation: isolate; background: transparent; border-color: transparent; box-shadow: var(--glass-drop); transition: box-shadow .3s; }
-.composer:focus-within { background: transparent; border-color: transparent; box-shadow: 0 0 0 3px rgba(207, 123, 89, .16), var(--glass-drop); }
-.composer.ext-open, .composer.ext-open:focus-within { box-shadow: 0 60px 60px -60px rgba(217, 119, 87, .72), 0 20px 20px -16px rgba(217, 119, 87, .2), 0 12px 30px -5px rgba(0, 0, 0, .45); }
+/* ===== + menu (Figma riff "ai-dock", Claude palette), opening DOWNWARD out of the prompt bar.
+   As in the Figma frame, bar and panel are one shape: the bar's glass (::before) and rim (::after) stretch down by --ext,
+   the panel underneath is uncovered by a clip (a wipe; its content doesn't move) and a hairline divider fades in between.
+   app.js animates --ext: 450ms spring cubic-bezier(.3,1.18,.5,1) open, 360ms cubic-bezier(.5,0,.2,1) close.
+   The bar's own box never changes size, so nothing else moves. On the home screen the bar stays put and the panel drops
+   down over the content below; in a chat the bar sits at the bottom, so it rises by the panel's height instead. Rows settle in from 7px below out of a blur. */
+.composer {
+  isolation: isolate; background: transparent; border-color: transparent; box-shadow: none;
+  transform: translateY(calc(var(--ext, 0px) * var(--lift, 0)));
+}
+.main[data-mode="chat"] .composer { --lift: -1; }
+.composer.pocket { z-index: 8; }
+.composer:focus-within { background: transparent; border-color: transparent; box-shadow: none; }
 .composer::before {
   content: ""; position: absolute; z-index: -1; pointer-events: none;
-  inset: -1px; top: calc(-1px - var(--ext, 0px)); border-radius: 22px;
+  inset: -1px; bottom: calc(-1px - var(--ext, 0px)); border-radius: 22px;
   border: 1px solid rgba(255, 255, 255, .10);
   background: var(--glass-light), var(--glass-fill), rgba(48, 48, 48, .5);
-  box-shadow: var(--glass-edge);
-  transition: border-color .2s;
+  box-shadow: var(--glass-edge), var(--glass-drop);
+  transition: border-color .2s, box-shadow .3s;
 }
-.composer::after { inset: -1px; top: calc(-1px - var(--ext, 0px)); }
-.composer:focus-within::before { border-color: rgba(255, 255, 255, .3); }
-.composer.pocket::before {
-  border-color: transparent; border-radius: 0; box-shadow: none;
-  -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur);
-  clip-path: var(--pocket-clip);
-}
-.composer.ext-open::before {
+.composer::after { inset: -1px; bottom: calc(-1px - var(--ext, 0px)); }
+.composer:focus-within::before { border-color: rgba(255, 255, 255, .3); box-shadow: var(--glass-edge), 0 0 0 3px rgba(207, 123, 89, .16), var(--glass-drop); }
+.composer.pocket::before { -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur); }
+.composer.ext-open::before, .composer.ext-open:focus-within::before {
+  border-color: rgba(254, 210, 195, .2);
   background:
     radial-gradient(130% 100% at 50% 0%, transparent 61%, rgba(196, 71, 60, .1) 77%, rgba(204, 90, 52, .16) 84%, rgba(217, 119, 87, .24) 92%),
     var(--glass-fill), rgba(34, 34, 34, .82);
+  box-shadow: inset 0 -40px 40px -30px rgba(217, 119, 87, .25), var(--glass-edge),
+    0 60px 60px -60px rgba(217, 119, 87, .72), 0 20px 20px -16px rgba(217, 119, 87, .2), 0 12px 30px -5px rgba(0, 0, 0, .45);
 }
-.composer.pocket::after { display: none; }
-.pocket-rim { display: none; position: absolute; left: -1px; top: calc(-1px - var(--ext, 0px)); width: calc(100% + 2px); height: calc(100% + 2px + var(--ext, 0px)); pointer-events: none; overflow: visible; }
-.composer.pocket .pocket-rim { display: block; }
 
-/* The pocket's content: anchored to the bar's top-left (not the + button), no box of its own. app.js clips it to the pocket. */
+/* The panel: full width under the bar, no box of its own (the stretched glass is its background). app.js clips it. */
 .plus-wrap { position: static; }
 #plusMenu {
-  position: absolute; left: 0; right: auto; bottom: 100%; z-index: 1; width: max-content; min-width: 0; max-width: calc(100% - 40px);
+  position: absolute; left: 0; right: 0; top: 100%; bottom: auto; z-index: 1; width: auto; min-width: 0;
   padding: 8px; background: none; border: 0; border-radius: 0; box-shadow: none;
   -webkit-backdrop-filter: none; backdrop-filter: none; animation: none;
 }
+#plusMenu::before {
+  content: ""; position: absolute; left: 0; right: 0; top: 0; height: 1px; background: rgba(255, 255, 255, .1);
+  opacity: 0; transition: opacity .2s ease-in-out;
+}
+.composer.ext-open #plusMenu::before { opacity: 1; transition-delay: .1s; }
+#plusMenu .dock-row { display: flex; width: 100%; }
+#plusMenu .dock-tag { margin-left: auto; }
 
 /* + turns into × */
 #plusBtn .ico { transition: transform .45s cubic-bezier(.34, 1.56, .64, 1); }
@@ -692,6 +699,7 @@ a.chip.contact:hover .ck { color: var(--accent-soft); }
 }
 @media (prefers-reduced-transparency: reduce) {
   .composer.pocket::before, .composer.ext-open::before { background: var(--glass-fill), #2A2A2A; -webkit-backdrop-filter: none; backdrop-filter: none; }
+  .composer.ext-open::before { background: radial-gradient(130% 100% at 50% 0%, transparent 61%, rgba(217, 119, 87, .18) 92%), var(--glass-fill), #2A2A2A; }
 }
 @media (prefers-reduced-motion: reduce) {
   .composer.ext-open #plusMenu .dock-row { animation: glass-fade .2s ease-out both; }
