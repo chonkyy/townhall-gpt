@@ -38,9 +38,10 @@ const TOOLS: Tool[] = [
           type: "object",
           properties: {
             kind: enumOf(EMERGENCY_KINDS, "Type of emergency"),
+            lang: enumOf(LANGS, "Language of the user's latest message"),
             tips: { type: "array", items: { type: "string" }, maxItems: 3, description: "1-2 short safety tips in the user's language" },
           },
-          required: ["kind", "tips"],
+          required: ["kind", "tips", "lang"],
         },
       },
     },
@@ -79,6 +80,7 @@ const TOOLS: Tool[] = [
               description: "Checklist answers as short label -> answer pairs in the user's language, e.g. {\"Size\": \"about 1 m wide\", \"Since\": \"last Monday\"}",
             },
           },
+          required: ["lang"],
         },
       },
     },
@@ -93,9 +95,10 @@ const TOOLS: Tool[] = [
           type: "object",
           properties: {
             summary: str("Short bullet-point summary of the case in the user's language"),
+            lang: enumOf(LANGS, "Language of the user's latest message"),
             details: { type: "object", additionalProperties: { type: "string" }, description: "Final checklist answers, label -> answer, in the user's language" },
           },
-          required: ["summary"],
+          required: ["summary", "lang"],
         },
       },
     },
@@ -180,7 +183,15 @@ export function routingForModel(r: RoutingResult) {
   };
 }
 
+/** Every tool reports the language of the user's latest message: the cards are drawn in it. */
+function setLang(input: Input, ctx: ToolContext) {
+  const lang = oneOf(LANGS, input.lang, "lang");
+  if (lang) ctx.caseState = { ...ctx.caseState, lang };
+  return lang;
+}
+
 function flagEmergency(input: Input, ctx: ToolContext) {
+  setLang(input, ctx);
   const kind = oneOf(EMERGENCY_KINDS, input.kind, "kind");
   if (!kind) throw new ToolInputError("kind is required");
   const tips = Array.isArray(input.tips) ? input.tips.filter((t): t is string => typeof t === "string" && !!t.trim()).slice(0, 3) : [];
@@ -241,6 +252,7 @@ function updateCase(input: Input, ctx: ToolContext) {
 function readyToConfirm(input: Input, ctx: ToolContext) {
   const summary = text(input.summary, "summary");
   if (!summary) throw new ToolInputError("summary is required");
+  setLang(input, ctx);
   const cs = { ...ctx.caseState };
   const details = mergeDetails(cs.details, stringMap(input.details, "details"));
 
@@ -290,12 +302,11 @@ function keepPlace(ctx: ToolContext, location: CaseLocation) {
 function lookupLocalInfo(input: Input, ctx: ToolContext) {
   const topic = oneOf(INFO_TOPICS, input.topic, "topic");
   if (!topic) throw new ToolInputError("topic is required");
-  const lang = oneOf(LANGS, input.lang, "lang");
+  setLang(input, ctx);
   const loc: CaseLocation = {};
   for (const f of ["state", "city", "area"] as const) { const v = text(input[f], f); if (v) loc[f] = v; }
 
   const demoData = "Answer with plausible sample information for this place, labelled '(demo data)' in the user's language, and name the body that would normally provide it. Never invent phone numbers, emails or websites.";
-  if (lang) ctx.caseState = { ...ctx.caseState, lang };   // the info card follows the user's language
   if (topic === "other") return { found: false, next: demoData };
   if (!loc.area && !loc.city) return { found: false, missing: ["area"], next: "Ask which area or taman they live in." };
 

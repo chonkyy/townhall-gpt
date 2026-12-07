@@ -87,7 +87,6 @@
     currentConv = c;
     files = [];
     $("thread").innerHTML = c.html;
-    cards.relocalizeCards($("thread"), cardLang());
     renderAttached();
     $("input").value = "";
     syncComposer();
@@ -293,12 +292,13 @@
     if (talking) { await talking; listen(run); }
   }
 
-  // Card language: the user's chosen language, else the language the model detected
+  // Card language: the language the user writes in (from the model), else the sidebar setting, else a guess
   const cardLang = () => {
+    // Cards follow the language the user writes in (reported by the model with every tool call).
+    // The sidebar setting only decides when that is unknown, like the model's "preferred language".
+    if (currentConv && currentConv.caseState && currentConv.caseState.lang) return currentConv.caseState.lang;
     if (lang !== "auto") return lang;
-    if (!currentConv) return "en";
-    if (currentConv.caseState && currentConv.caseState.lang) return currentConv.caseState.lang;
-    const lastUser = currentConv.messages.filter((m) => m.role === "user").pop();
+    const lastUser = currentConv && currentConv.messages.filter((m) => m.role === "user").pop();
     return lastUser ? cards.guessLang(lastUser.text) : "en";
   };
   const pendingConfirm = () => {
@@ -426,8 +426,6 @@
     syncVoiceUI();
     if (sOpen) renderSearch();
     updatePromptSearch();
-    // Cards already in the chat follow the new language
-    if (currentConv && cards.relocalizeCards($("thread"), cardLang())) saveConv();
   }
   $("langSelect").addEventListener("change", (e) => {
     lang = e.target.value;

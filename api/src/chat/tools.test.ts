@@ -229,3 +229,17 @@ describe("lookup_local_info", () => {
     expect(c.caseState.location?.area).toBe("Bayan Lepas");
   });
 });
+
+describe("card language", () => {
+  it("every tool records the language of the user's latest message", () => {
+    const c = ctx({ lang: "en" });
+    runTool("flag_emergency", { kind: "scam", tips: [], lang: "zh" }, c);
+    expect(c.caseState.lang).toBe("zh");
+    runTool("update_case", { lang: "ta", category: "power_outage", location: { state: "Johor", city: "Johor Bahru" } }, c);
+    expect(c.caseState.lang).toBe("ta");
+    runTool("ready_to_confirm", { summary: "- கரண்ட் இல்லை", lang: "ms" }, c);
+    expect(c.caseState.lang).toBe("ms");
+    runTool("lookup_local_info", { topic: "waste_schedule", area: "Bangsar", state: "KL", lang: "en" }, c);
+    expect(c.caseState.lang).toBe("en");
+  });
+});
