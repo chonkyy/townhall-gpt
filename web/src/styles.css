@@ -614,47 +614,45 @@ a.chip.contact:hover .ck { color: var(--accent-soft); }
   .composer, .rr-card, .rr-card:hover { background: var(--panel); }
   .composer::after, .rr-card::after { display: none; }
 }
-/* ===== + menu: the prompt bar grows upward into the "Add files" panel (Figma riff "ai-dock", Claude palette)
-   The bar's glass look lives on .composer::before (with the rim on ::after). Opening the + menu sets --ext to the
-   panel's height and both layers grow upward by it, so the bar and the panel are one shape. The composer's own box
-   never changes size, so nothing else on the page moves. Grow: 450ms spring cubic-bezier(.3,1.18,.5,1); shrink:
-   360ms cubic-bezier(.5,0,.2,1). Rows settle in from 7px below out of a blur, 50ms apart. */
-.composer { isolation: isolate; }
-.composer, .composer:focus-within { background: transparent; border-color: transparent; box-shadow: none; }
+/* ===== + menu: a small "pocket" grows up out of the prompt bar's top-left corner (Figma riff "ai-dock", Claude palette)
+   The bar's glass fill lives on .composer::before and its rim on ::after. While the pocket is out (.pocket), app.js draws
+   the outline of bar + pocket as one SVG path (rounded corners, a concave curve where the pocket meets the bar) and sets it
+   as --pocket-mask (clips the glass) and --pocket-rim (the rim stroke), frame by frame as the pocket grows:
+   450ms spring cubic-bezier(.3,1.18,.5,1) out, 360ms cubic-bezier(.5,0,.2,1) back. The composer's own box never changes
+   size, so nothing else on the page moves. Rows settle in from 7px below out of a blur, 50ms apart. */
+.composer { isolation: isolate; background: transparent; border-color: transparent; box-shadow: var(--glass-drop); transition: box-shadow .3s; }
+.composer:focus-within { background: transparent; border-color: transparent; box-shadow: 0 0 0 3px rgba(207, 123, 89, .16), var(--glass-drop); }
+.composer.pocket, .composer.pocket:focus-within { box-shadow: 0 60px 60px -60px rgba(217, 119, 87, .72), 0 20px 20px -16px rgba(217, 119, 87, .2), 0 12px 30px -5px rgba(0, 0, 0, .45); }
 .composer::before {
   content: ""; position: absolute; z-index: -1; pointer-events: none;
   inset: -1px; top: calc(-1px - var(--ext, 0px)); border-radius: 22px;
   border: 1px solid rgba(255, 255, 255, .10);
   background: var(--glass-light), var(--glass-fill), rgba(48, 48, 48, .5);
-  box-shadow: var(--glass-edge), var(--glass-drop);
-  transition: top .36s cubic-bezier(.5, 0, .2, 1), border-color .2s, box-shadow .3s, background-color .2s;
+  box-shadow: var(--glass-edge);
+  transition: border-color .2s;
 }
-.composer::after { inset: -1px; top: calc(-1px - var(--ext, 0px)); transition: top .36s cubic-bezier(.5, 0, .2, 1); }
-.composer:focus-within::before { border-color: rgba(255, 255, 255, .3); box-shadow: var(--glass-edge), 0 0 0 3px rgba(207, 123, 89, .16), var(--glass-drop); }
-
-.composer.ext-open::before, .composer.ext-open::after { transition-duration: .45s; transition-timing-function: cubic-bezier(.3, 1.18, .5, 1); }
-.composer.ext-open::before {
-  border-color: rgba(254, 210, 195, .2);
+.composer::after { inset: -1px; top: calc(-1px - var(--ext, 0px)); }
+.composer:focus-within::before { border-color: rgba(255, 255, 255, .3); }
+.composer.pocket::before {
+  border-color: transparent; border-radius: 0; box-shadow: none;
   background:
-    radial-gradient(115% 100% at 50% 0%, transparent 61%, rgba(196, 71, 60, .13) 77%, rgba(204, 90, 52, .21) 84%, rgba(217, 119, 87, .3) 92%),
-    var(--glass-fill), rgba(34, 34, 34, .8);
+    radial-gradient(130% 100% at 50% 0%, transparent 61%, rgba(196, 71, 60, .1) 77%, rgba(204, 90, 52, .16) 84%, rgba(217, 119, 87, .24) 92%),
+    var(--glass-fill), rgba(34, 34, 34, .82);
   -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur);
-  box-shadow: var(--glass-edge), 0 -16px 40px -20px #373b41, 0 60px 60px -60px rgba(217, 119, 87, .72),
-    0 20px 20px -16px rgba(217, 119, 87, .2), 0 12px 30px -5px rgba(0, 0, 0, .45);
+  -webkit-mask: var(--pocket-mask) 0 0 / 100% 100% no-repeat; mask: var(--pocket-mask) 0 0 / 100% 100% no-repeat;
+}
+.composer.pocket::after {
+  padding: 0; border-radius: 0; -webkit-mask: none; mask: none;
+  background: var(--pocket-rim) 0 0 / 100% 100% no-repeat;
 }
 
-/* The panel sits in the grown part, anchored to the bar (not the + button), with no box of its own */
+/* The pocket's content: anchored to the bar's top-left (not the + button), no box of its own. app.js clips it to the pocket. */
 .plus-wrap { position: static; }
 #plusMenu {
-  position: absolute; left: 0; right: 0; bottom: 100%; z-index: 1; min-width: 0;
-  padding: 8px 8px 7px; background: none; border: 0; border-radius: 0; box-shadow: none;
+  position: absolute; left: 0; right: auto; bottom: 100%; z-index: 1; width: max-content; min-width: 0; max-width: calc(100% - 40px);
+  padding: 8px 12px 2px 8px; background: none; border: 0; border-radius: 0; box-shadow: none;
   -webkit-backdrop-filter: none; backdrop-filter: none; animation: none;
-  clip-path: inset(100% 0 0 0); transition: clip-path .36s cubic-bezier(.5, 0, .2, 1);
 }
-.composer.ext-open #plusMenu { clip-path: inset(-12px 0 0 0); transition: clip-path .45s cubic-bezier(.3, 1.18, .5, 1); }
-/* Divider between the panel and the input row */
-#plusMenu::after { content: ""; position: absolute; left: 14px; right: 14px; bottom: 0; height: 1px; background: rgba(255, 255, 255, .08); opacity: 0; transition: opacity .2s; }
-.composer.ext-open #plusMenu::after { opacity: 1; transition-delay: .15s; }
 
 /* + turns into × */
 #plusBtn .ico { transition: transform .45s cubic-bezier(.34, 1.56, .64, 1); }
@@ -689,18 +687,18 @@ a.chip.contact:hover .ck { color: var(--accent-soft); }
 .dock-row:active .dock-lead { transform: scale(.85); transition-duration: .1s; }
 
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-  .composer.ext-open::before { background: var(--glass-fill), #2A2A2A; }
+  .composer.pocket::before { background: var(--glass-fill), #2A2A2A; }
 }
 @media (prefers-reduced-transparency: reduce) {
-  .composer.ext-open::before { background: var(--glass-fill), #2A2A2A; -webkit-backdrop-filter: none; backdrop-filter: none; }
+  .composer.pocket::before { background: var(--glass-fill), #2A2A2A; -webkit-backdrop-filter: none; backdrop-filter: none; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .composer::before, .composer::after, #plusMenu, .composer.ext-open #plusMenu { transition: none; }
   .composer.ext-open #plusMenu .dock-row { animation: glass-fade .2s ease-out both; }
   #plusMenu.closing .dock-row { animation: none; opacity: 0; }
   #plusBtn .ico, .dock-lead, .dock-arrow { transition: color .18s, opacity .18s; }
   .dock-row:hover .dock-lead, .dock-row:focus-visible .dock-lead { transform: none; }
 }
 @media (prefers-contrast: more) {
-  .composer::before, .composer.ext-open::before { background: var(--panel); border-color: #8A8A8A; -webkit-backdrop-filter: none; backdrop-filter: none; }
+  .composer::before, .composer.pocket::before { background: var(--panel); -webkit-backdrop-filter: none; backdrop-filter: none; }
+  .composer::before { border-color: #8A8A8A; }
 }
