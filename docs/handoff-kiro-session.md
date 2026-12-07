@@ -21,6 +21,14 @@ git push -u origin feature/sidebar-reports-guide-glass
 ```
 Then open a PR into `main`. Check the frames first: they are cropped to the prototype, but the repo is public.
 
+## Update after pushing (7 Dec, evening)
+- The work above is committed and pushed as **`feature/sidebar-reports-guide-glass`** (`18fdb01`). It is **not merged** into `main`, by the user's choice.
+- While this session ran, the teammate pushed **11 commits to `main`** (up to `128f096`): Tasks 11, 13, 14 and 15, agency logos and maps, and
+  `docs/test-checklist.md`. They touch the same five web files as this branch (`index.html`, `cards.ts`, `app.js`, `i18n.js`, `styles.css`),
+  so bringing `main` into this branch will need conflict resolution.
+  **Do that first** (`git merge origin/main` on the feature branch, then fix conflicts, build, and rerun the ui-checks) before building the Riff 28 deck.
+  Task 15 also added a mobile menu button and contrast fixes, so check that they still work after the merge.
+
 ## What was done, in order
 
 ### 1. Repo setup
