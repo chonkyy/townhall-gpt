@@ -63,7 +63,9 @@ button { font: inherit; color: inherit; cursor: pointer; border: 0; background: 
 .hero-badge { margin: 0 auto 10px; display: grid; place-items: center; }
 .hero-logo { width: 120px; height: 120px; }
 /* AI orb in place of the logo: the ring is ~47% of the box, so the box is bigger and the margins pull the layout back to the old 120px footprint */
-.hero-orb { width: 240px; height: 240px; margin: -60px 0 -50px; mix-blend-mode: screen; pointer-events: none; }
+.hero-orb { width: 240px; height: 240px; margin: -60px 0 -50px; mix-blend-mode: screen; pointer-events: none;
+  /* the rim bloom fades slowly and is still faintly lit at the box edge: fade it out in a circle so no square shows */
+  -webkit-mask-image: radial-gradient(closest-side, #000 62%, transparent 100%); mask-image: radial-gradient(closest-side, #000 62%, transparent 100%); }
 /* black orb background + screen blend = the shader's own "light on dark" compositing, onto the real page behind it */
 .hero { font: 400 44px/1.15 var(--display); text-align: center; margin: 0 0 28px; color: var(--text); }
 
