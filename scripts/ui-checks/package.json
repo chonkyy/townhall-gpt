@@ -1,0 +1,8 @@
+{
+  "name": "ui-checks",
+  "private": true,
+  "description": "Headless Chrome checks for the web UI. Not part of the npm workspaces.",
+  "dependencies": {
+    "puppeteer-core": "^23.0.0"
+  }
+}

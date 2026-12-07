@@ -5,7 +5,7 @@
     en: {
       title: "TownhallGPT",
       new: "New", search: "Search", reports: "My reports", agency: "Who handles this?",
-      recents: "Recents", language: "Language", auto: "Auto-detect",
+      recents: "Recent Chats", language: "Language", auto: "Auto-detect",
       openSidebar: "Open sidebar", collapseSidebar: "Collapse sidebar", expandSidebar: "Expand sidebar",
       hero: "Tell me your problem!",
       heroSub: "Describe it in your own words, in English, Bahasa Melayu, 中文 or தமிழ். I'll find who's in charge, file the report and keep you updated.",
@@ -40,7 +40,13 @@
         ["Overpricing", "KPDN"]
       ],
       demoShort: "Demo. Not an official government service.",
-      endVoice: "End voice mode", searchHint: "Search your chats and pages", searchTip: "Tip: type \"search\" followed by a word to search here.",
+      endVoice: "End voice mode", recentReports: "Recent Reports", viewAll: "View all", noReportsMini: "No reports yet",
+      guideEnter: "Press Enter to light it up on screen",
+      guideReports: "These are your recent reports.",
+      guideFound: "Matches for “{q}”: {n}. Click the highlighted one to open it.",
+      guideMore: "Some matches are older. Click “{all}” to see them.",
+      guideNone: "Nothing matches “{q}”. Try a keyword, a name or a date like “7 Dec”.",
+      guideAsk: "What should I look for? Try “search pothole” or “search 7 Dec”.", searchHint: "Search your chats and pages", searchTip: "Tip: type \"search\" followed by a word to search here.",
       sug: [
         "There's a huge pothole on Jalan SS2/24 near the SS2 morning market in PJ",
         "When does the rubbish truck come to Taman Tun Dr Ismail?",
@@ -52,7 +58,7 @@
     ms: {
       title: "TownhallGPT",
       new: "Baharu", search: "Cari", reports: "Laporan saya", agency: "Siapa yang uruskan?",
-      recents: "Terkini", language: "Bahasa", auto: "Kesan automatik",
+      recents: "Sembang Terkini", language: "Bahasa", auto: "Kesan automatik",
       openSidebar: "Buka bar sisi", collapseSidebar: "Tutup bar sisi", expandSidebar: "Kembangkan bar sisi",
       hero: "Ceritakan masalah anda!",
       heroSub: "Terangkan dengan kata-kata anda sendiri, dalam English, Bahasa Melayu, 中文 atau தமிழ். Saya akan cari pihak yang bertanggungjawab, failkan laporan dan maklumkan perkembangannya.",
@@ -87,7 +93,13 @@
         ["Harga terlalu tinggi", "KPDN"]
       ],
       demoShort: "Demo. Bukan perkhidmatan rasmi kerajaan.",
-      endVoice: "Tamatkan mod suara", searchHint: "Cari sembang dan halaman anda", searchTip: "Petua: taip \"cari\" diikuti perkataan untuk mencari di sini.",
+      endVoice: "Tamatkan mod suara", recentReports: "Laporan Terkini", viewAll: "Lihat semua", noReportsMini: "Belum ada laporan",
+      guideEnter: "Tekan Enter untuk serlahkan di skrin",
+      guideReports: "Ini laporan terkini anda.",
+      guideFound: "Padanan untuk “{q}”: {n}. Klik yang diserlahkan untuk membukanya.",
+      guideMore: "Ada padanan yang lebih lama. Klik “{all}” untuk melihatnya.",
+      guideNone: "Tiada padanan untuk “{q}”. Cuba kata kunci, nama atau tarikh seperti “7 Dis”.",
+      guideAsk: "Apa yang anda cari? Cuba “cari lubang” atau “cari 7 Dis”.", searchHint: "Cari sembang dan halaman anda", searchTip: "Petua: taip \"cari\" diikuti perkataan untuk mencari di sini.",
       sug: [
         "Ada lubang besar di Jalan SS2/24 berhampiran pasar pagi SS2 di PJ",
         "Bila lori sampah datang ke Taman Tun Dr Ismail?",
@@ -99,7 +111,7 @@
     zh: {
       title: "TownhallGPT",
       new: "新建", search: "搜索", reports: "我的报告", agency: "该由谁处理？",
-      recents: "最近", language: "语言", auto: "自动检测",
+      recents: "最近的对话", language: "语言", auto: "自动检测",
       openSidebar: "打开侧边栏", collapseSidebar: "收起侧边栏", expandSidebar: "展开侧边栏",
       hero: "告诉我你遇到的问题！",
       heroSub: "请用你自己的话描述，可使用 English、Bahasa Melayu、中文或 தமிழ்。我会找出负责的单位，提交报告，并随时通知你进展。",
@@ -134,7 +146,13 @@
         ["价格过高", "KPDN"]
       ],
       demoShort: "演示版本，并非政府官方服务。",
-      endVoice: "结束语音模式", searchHint: "搜索你的对话和页面", searchTip: "提示：输入“搜索”加关键词即可在此搜索。",
+      endVoice: "结束语音模式", recentReports: "最近的报告", viewAll: "查看全部", noReportsMini: "还没有报告",
+      guideEnter: "按 Enter 在屏幕上高亮显示",
+      guideReports: "这些是你最近的报告。",
+      guideFound: "“{q}”的匹配结果：{n}。点击高亮的项目即可打开。",
+      guideMore: "有些结果较早。点击“{all}”查看。",
+      guideNone: "没有与“{q}”匹配的内容。试试关键词、名称或日期，例如“12月7日”。",
+      guideAsk: "你想找什么？试试“搜索 坑洞”或“搜索 12月7日”。", searchHint: "搜索你的对话和页面", searchTip: "提示：输入“搜索”加关键词即可在此搜索。",
       sug: [
         "八打灵再也 SS2 早市附近的 Jalan SS2/24 有一个很大的坑洞",
         "垃圾车什么时候会来 Taman Tun Dr Ismail？",
@@ -146,7 +164,7 @@
     ta: {
       title: "TownhallGPT",
       new: "புதியது", search: "தேடு", reports: "என் புகார்கள்", agency: "இதை யார் கையாள்வார்?",
-      recents: "சமீபத்தியவை", language: "மொழி", auto: "தானாகக் கண்டறி",
+      recents: "சமீபத்திய அரட்டைகள்", language: "மொழி", auto: "தானாகக் கண்டறி",
       openSidebar: "பக்கப்பட்டியைத் திற", collapseSidebar: "பக்கப்பட்டியைச் சுருக்கு", expandSidebar: "பக்கப்பட்டியை விரி",
       hero: "உங்கள் பிரச்சினையைச் சொல்லுங்கள்!",
       heroSub: "உங்கள் சொந்த வார்த்தைகளில் விவரியுங்கள்: English, Bahasa Melayu, 中文 அல்லது தமிழ். யார் பொறுப்பு என்பதைக் கண்டறிந்து, புகாரைப் பதிவு செய்து, முன்னேற்றத்தைத் தெரிவிப்பேன்.",
@@ -181,7 +199,13 @@
         ["அதிக விலை", "KPDN"]
       ],
       demoShort: "இது டெமோ மட்டுமே. அதிகாரப்பூர்வ அரசு சேவை அல்ல.",
-      endVoice: "குரல் பயன்முறையை முடி", searchHint: "உங்கள் அரட்டைகளையும் பக்கங்களையும் தேடுங்கள்", searchTip: "குறிப்பு: இங்கே தேட \"தேடு\" என்று தட்டச்சு செய்து ஒரு சொல்லைச் சேர்க்கவும்.",
+      endVoice: "குரல் பயன்முறையை முடி", recentReports: "சமீபத்திய புகார்கள்", viewAll: "அனைத்தையும் காண்க", noReportsMini: "இன்னும் புகார்கள் இல்லை",
+      guideEnter: "திரையில் ஒளிரச் செய்ய Enter அழுத்தவும்",
+      guideReports: "இவை உங்கள் சமீபத்திய புகார்கள்.",
+      guideFound: "“{q}” க்கான முடிவுகள்: {n}. திறக்க ஒளிரும் உருப்படியைத் தட்டவும்.",
+      guideMore: "சில முடிவுகள் பழையவை. அவற்றைப் பார்க்க “{all}” என்பதைத் தட்டவும்.",
+      guideNone: "“{q}” க்குப் பொருத்தமானவை இல்லை. முக்கிய சொல், பெயர் அல்லது “டிச. 7” போன்ற தேதியை முயலவும்.",
+      guideAsk: "எதைத் தேட வேண்டும்? “தேடு பள்ளம்” அல்லது “தேடு டிச. 7” என்று முயலவும்.", searchHint: "உங்கள் அரட்டைகளையும் பக்கங்களையும் தேடுங்கள்", searchTip: "குறிப்பு: இங்கே தேட \"தேடு\" என்று தட்டச்சு செய்து ஒரு சொல்லைச் சேர்க்கவும்.",
       sug: [
         "பெட்டாலிங் ஜெயா SS2 காலைச் சந்தைக்கு அருகில் Jalan SS2/24-இல் பெரிய பள்ளம் உள்ளது",
         "Taman Tun Dr Ismail-க்குக் குப்பை லாரி எப்போது வரும்?",

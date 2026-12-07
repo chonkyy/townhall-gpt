@@ -15,6 +15,7 @@
       <symbol id="i-panel" viewBox="0 0 24 24"><rect x="3.5" y="4.5" width="17" height="15" rx="3" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M9.5 4.5v15" stroke="currentColor" stroke-width="1.8"/></symbol>
       <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M16 16l4.5 4.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
       <symbol id="i-x" viewBox="0 0 24 24"><path d="M7 7l10 10M17 7L7 17" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></symbol>
+      <symbol id="i-chev" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
       <symbol id="i-close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
       <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
       <symbol id="i-list" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
@@ -36,12 +37,13 @@
 
       <nav class="nav">
         <button class="nav-item active" data-view="home" id="navNew"><svg class="ico"><use href="#i-plus"/></svg><span class="lbl" data-i18n="new">New</span></button>
-        <button class="nav-item" id="navSearch" type="button"><svg class="ico"><use href="#i-search"/></svg><span class="lbl" data-i18n="search">Search</span></button>
-        <button class="nav-item" data-view="reports"><svg class="ico"><use href="#i-list"/></svg><span class="lbl" data-i18n="reports">My reports</span></button>
-        <button class="nav-item" data-view="agency"><svg class="ico"><use href="#i-building"/></svg><span class="lbl" data-i18n="agency">Who handles this?</span></button>
       </nav>
 
-      <div class="side-label" data-i18n="recents">Recents</div>
+      <!-- Recent reports (replaces the old "My reports" button); View all opens the full list in the main area -->
+      <button type="button" class="side-label side-head" data-section="reports" aria-expanded="true" aria-controls="sideReports"><span class="hl-pill" id="lblReports" data-i18n="recentReports">Recent Reports</span><svg class="chev" aria-hidden="true"><use href="#i-chev"/></svg></button>
+      <div class="recent-reports" id="sideReports"></div>
+
+      <button type="button" class="side-label side-head" data-section="chats" aria-expanded="true" aria-controls="recentList"><span class="hl-pill" id="lblChats" data-i18n="recents">Recent Chats</span><svg class="chev" aria-hidden="true"><use href="#i-chev"/></svg></button>
       <div class="recent" id="recentList"></div>
 
       <label class="lang-box lbl">
@@ -98,6 +100,7 @@
           <!-- Results for "search ..." typed in the prompt bar -->
           <div class="prompt-search" id="promptSearch" role="listbox" hidden></div>
           <p class="demo-note dim" data-i18n="demoNote">Demo, not an official government service. Never share your IC, bank or password details.</p>
+
           <div class="chips" id="chips"></div>
         </div>
       </section>
