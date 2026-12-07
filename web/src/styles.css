@@ -1714,3 +1714,5 @@ a.contact-tile:active { transform: scale(.97); transition-duration: .1s; }
   .hero-orb { width: 120px; height: 120px; margin: -26px 0 -22px; }
   .composer-wrap { padding-bottom: calc(12px + env(safe-area-inset-bottom)); }
 }
+/* Mobile home: the suggestion list is typed into the placeholder instead (app.js "Mobile home") */
+@media (max-width: 800px) { #chips { display: none; } }

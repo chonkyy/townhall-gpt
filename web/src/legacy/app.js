@@ -751,6 +751,8 @@
   // ----- Composer -----
   const input = $("input");
   // Home suggestions show only while the bar is empty and the + menu is closed; otherwise they fade out (styles.css)
+  // Mobile typed placeholder state (see "Mobile home" below); declared here because syncComposer reads it
+  const typer = { on: false, timer: 0, minH: 0, w: 0, i: 0, pos: 0, phase: "hold" };
   function syncChips() {
     $("main").classList.toggle("chips-off", input.value.length > 0 || $("composer").classList.contains("ext-open"));
   }
@@ -765,11 +767,70 @@
     // padding and cut the placeholder in half. show("home") measures again once the bar is visible.
     if (!input.getClientRects().length) { input.style.height = ""; return; }
     input.style.height = "auto";
-    const natural = Math.max(input.scrollHeight, Math.ceil(input.getBoundingClientRect().height));
+    let natural = Math.max(input.scrollHeight, Math.ceil(input.getBoundingClientRect().height));
+    if (typer.on && !input.value) natural = Math.max(natural, typer.minH); // typed placeholder: the bar keeps one height
     input.style.height = Math.min(natural, 140) + "px";
     input.style.overflowY = natural > 140 ? "auto" : "hidden";
     input.scrollTop = 0;
   }
+  // ----- Mobile home: no suggestion list (hidden in styles.css); the placeholder types the suggestions out instead -----
+  // Cycle: the normal placeholder, then each suggestion; type, hold, erase. Paused while the bar has focus or text,
+  // outside Home, in voice mode and on wider screens (the list shows there). Reduced motion: whole lines swap, no typing.
+  const typerLines = () => [tr("placeholder"), ...SUGGESTIONS];
+  const graphemes = (s) => (window.Intl && Intl.Segmenter
+    ? Array.from(new Intl.Segmenter(undefined, { granularity: "grapheme" }).segment(s), (g) => g.segment)
+    : Array.from(s)); // whole Tamil/Chinese clusters, so no broken half-glyphs while typing
+  const typerWanted = () => window.matchMedia("(max-width: 800px)").matches && $("main").dataset.mode === "home"
+    && !$("view-home").hidden && !input.value && document.activeElement !== input && !voiceMode;
+  function typerMeasure() {
+    // Tallest line, so the bar does not jump while text types and erases (at least two lines: Safari leaves
+    // the placeholder out of scrollHeight)
+    const keep = input.placeholder;
+    let h = 0;
+    for (const s of typerLines()) { input.placeholder = s; input.style.height = "auto"; h = Math.max(h, input.scrollHeight); }
+    input.placeholder = keep;
+    const cs = getComputedStyle(input);
+    typer.minH = Math.min(140, Math.max(h, Math.ceil(parseFloat(cs.lineHeight) * 2 + parseFloat(cs.paddingTop) + parseFloat(cs.paddingBottom))));
+    typer.w = window.innerWidth;
+  }
+  function typerStop() {
+    if (!typer.on) return;
+    typer.on = false;
+    input.placeholder = tr("placeholder");
+    syncComposer();
+  }
+  function typerTick() {
+    clearTimeout(typer.timer);
+    if (!typerWanted()) { typerStop(); typer.timer = setTimeout(typerTick, 700); return; }
+    if (!typer.on || typer.w !== window.innerWidth) {
+      if (!typer.on) { typer.i = 0; typer.pos = 0; typer.phase = "hold"; }
+      typer.on = true; typerMeasure(); syncComposer();
+    }
+    const lines = typerLines();
+    const g = graphemes(lines[typer.i % lines.length]);
+    let wait;
+    if (reduceMotion()) { // swap whole lines
+      typer.i = (typer.i + 1) % lines.length;
+      input.placeholder = lines[typer.i];
+      wait = 3500;
+    } else if (typer.phase === "type") {
+      typer.pos++;
+      input.placeholder = g.slice(0, typer.pos).join("");
+      if (typer.pos >= g.length) { typer.phase = "hold"; wait = 0; } else wait = 28 + Math.random() * 32;
+    } else if (typer.phase === "hold") { // the full line stays up for a while, then erases
+      input.placeholder = g.join("");
+      typer.pos = g.length; typer.phase = "erase"; wait = typer.i === 0 ? 3000 : 2400;
+    } else { // erase
+      typer.pos = Math.min(typer.pos, g.length) - 1;
+      input.placeholder = g.slice(0, Math.max(typer.pos, 0)).join("");
+      if (typer.pos <= 0) { typer.i = (typer.i + 1) % lines.length; typer.pos = 0; typer.phase = "type"; wait = 400; } else wait = 16;
+    }
+    typer.timer = setTimeout(typerTick, wait);
+  }
+  input.addEventListener("focus", () => { clearTimeout(typer.timer); typerStop(); typer.timer = setTimeout(typerTick, 700); });
+  input.addEventListener("blur", () => { clearTimeout(typer.timer); typer.timer = setTimeout(typerTick, 1200); });
+  typer.timer = setTimeout(typerTick, 1500);
+
   input.addEventListener("input", () => { syncComposer(); updatePromptSearch(); });
   window.addEventListener("resize", syncComposer); // browser zoom fires resize
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(syncComposer);
