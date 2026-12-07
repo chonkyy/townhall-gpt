@@ -252,7 +252,7 @@
     return el;
   }
 
-  const SPARK_DONE = '<img src="/assets/logo-128.png" alt="" class="spark sm">';
+  const SPARK_DONE = '<svg class="spark sm" aria-hidden="true"><use href="#i-orbmark"/></svg>';
   const scrollEnd = () => { $("thread").scrollTop = $("thread").scrollHeight; };
 
   // Minimal, safe markdown for model replies: escape first, then **bold** and "- " bullets.
@@ -299,7 +299,7 @@
   function addLoading() {
     const el = document.createElement("div");
     el.className = "msg bot";
-    el.innerHTML = '<div class="thinking" role="status"><img src="/assets/logo-128.png" alt="" class="spark"><span class="think-label"></span></div>';
+    el.innerHTML = '<div class="thinking" role="status"><svg class="spark" aria-hidden="true"><use href="#i-orbmark"/></svg><span class="think-label"></span></div>';
     $("thread").appendChild(el);
     scrollEnd();
     const label = el.querySelector(".think-label");

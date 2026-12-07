@@ -3,6 +3,7 @@
 //   const orb = new AiOrb(el, { speaking: false });   // fills `el`
 //   orb.update({ speaking: true });                    // eases speed and glow up
 //   orb.update({ paused: true });                      // stops the render loop (last frame stays)
+//   orb.poke();                                        // short reaction burst, e.g. per keystroke
 //   orb.destroy();                                     // frees the RAF, observers and the GL context
 //
 // or in markup:  <ai-orb speaking paused settings='{"size":0.3}'></ai-orb>
@@ -61,6 +62,11 @@ const VERT = "attribute vec2 a;void main(){gl_Position=vec4(a,0.,1.);}";
 const SPEAK_SPEED = 0.9; // +90 % speed
 const SPEAK_GLOW = 0.3; // +30 % glow
 const EASE_RATE = 4; // per second
+// keystroke reaction (poke): each poke adds energy that decays quickly
+const POKE_SPEED = 2.2; // +220 % speed at full energy
+const POKE_GLOW = 0.35; // +35 % glow
+const POKE_WOBBLE = 1.2; // +120 % rim wobble
+const POKE_DECAY = 2.6; // per second
 
 const hex2v = (h: string) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255);
 
@@ -107,6 +113,7 @@ export class AiOrb {
   private t = 0;
   private hueT = 0;
   private ease = 0; // 0 idle .. 1 speaking
+  private energy = 0; // 0 .. 1, from poke()
   private raf = 0;
   private last = 0;
   private lastDraw = 0;
@@ -178,6 +185,13 @@ export class AiOrb {
     if (props.maxPixels !== undefined) this.maxPixels = props.maxPixels;
     if (props.label !== undefined) this.host.setAttribute("aria-label", props.label);
     this.updateFallback();
+    this.kick();
+  }
+
+  /** A short burst of reaction (e.g. one per keystroke). Strength 0..1; bursts stack up to 1 and fade in about a second. */
+  poke(strength = 1) {
+    if (this.dead || this.paused) return;
+    this.energy = Math.min(1, this.energy + 0.35 * strength);
     this.kick();
   }
 
@@ -314,7 +328,7 @@ export class AiOrb {
     this.raf = requestAnimationFrame(this.frame);
 
     const reduce = this.reduceMotion.matches;
-    const active = this.speaking || this.ease > 0.001;
+    const active = this.speaking || this.ease > 0.001 || this.energy > 0.001;
     const fps = reduce ? Math.min(this.idleFps, 20) : active ? 0 : this.idleFps;
     const interval = fps > 0 ? 1000 / fps : 0;
     if (interval && now - this.lastDraw < interval - 2) return; // skip frames while idle
@@ -326,9 +340,10 @@ export class AiOrb {
     const target = this.speaking ? 1 : 0;
     this.ease += (target - this.ease) * Math.min(1, dt * EASE_RATE);
     if (Math.abs(target - this.ease) < 0.001) this.ease = target;
+    this.energy = this.energy > 0.001 ? this.energy * Math.exp(-dt * POKE_DECAY) : 0;
 
     const S = this.S;
-    const speed = S.spd * (reduce ? 0.25 : 1 + SPEAK_SPEED * this.ease);
+    const speed = S.spd * (reduce ? 0.25 : 1 + SPEAK_SPEED * this.ease + POKE_SPEED * this.energy);
     this.t += dt * speed;
     this.hueT = (this.hueT + dt * S.hcyc) % 360;
     this.draw();
@@ -349,7 +364,8 @@ export class AiOrb {
     const S = this.S;
     gl.uniform1f(this.U.uT, this.t + 20);
     if (S.hcyc) gl.uniform1f(this.U.uHue, (S.hue + this.hueT) * Math.PI / 180);
-    gl.uniform1f(this.U.uGlow, S.glw * (1 + SPEAK_GLOW * this.ease));
+    gl.uniform1f(this.U.uGlow, S.glw * (1 + SPEAK_GLOW * this.ease + POKE_GLOW * this.energy));
+    gl.uniform1f(this.U.uWobble, S.wob * (1 + POKE_WOBBLE * this.energy));
     gl.drawArrays(gl.TRIANGLES, 0, 3);
   }
 
@@ -415,6 +431,8 @@ export class AiOrbElement extends HTMLElement {
   set speaking(v: boolean) { this.toggleAttribute("speaking", v); }
   get paused() { return this.hasAttribute("paused"); }
   set paused(v: boolean) { this.toggleAttribute("paused", v); }
+  /** See AiOrb.poke. */
+  poke(strength = 1) { this.orb?.poke(strength); }
 
   private readSettings(): Partial<OrbSettings> | undefined {
     const raw = this.getAttribute("settings");

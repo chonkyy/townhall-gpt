@@ -5,7 +5,7 @@
     en: {
       title: "TownhallGPT",
       new: "New", search: "Search", reports: "My reports", agency: "Who handles this?",
-      recents: "Recent Chats", language: "Language", auto: "Auto-detect",
+      recents: "Recent Chats", language: "Language", auto: "Auto-detect", theme: "Theme", themeSystem: "System", themeLight: "Light", themeDark: "Dark",
       openSidebar: "Open sidebar", collapseSidebar: "Collapse sidebar", expandSidebar: "Expand sidebar",
       hero: "Tell me your problem!",
       add: "Add", upload: "Add files", uploadSub: "Photos now, documents soon", docSoon: "Document upload is coming soon.",
@@ -57,7 +57,7 @@
     ms: {
       title: "TownhallGPT",
       new: "Baharu", search: "Cari", reports: "Laporan saya", agency: "Siapa yang uruskan?",
-      recents: "Sembang Terkini", language: "Bahasa", auto: "Kesan automatik",
+      recents: "Sembang Terkini", language: "Bahasa", auto: "Kesan automatik", theme: "Tema", themeSystem: "Ikut sistem", themeLight: "Cerah", themeDark: "Gelap",
       openSidebar: "Buka bar sisi", collapseSidebar: "Tutup bar sisi", expandSidebar: "Kembangkan bar sisi",
       hero: "Ceritakan masalah anda!",
       add: "Tambah", upload: "Tambah fail", uploadSub: "Gambar kini, dokumen tidak lama lagi", docSoon: "Muat naik dokumen akan datang tidak lama lagi.",
@@ -109,7 +109,7 @@
     zh: {
       title: "TownhallGPT",
       new: "新建", search: "搜索", reports: "我的报告", agency: "该由谁处理？",
-      recents: "最近的对话", language: "语言", auto: "自动检测",
+      recents: "最近的对话", language: "语言", auto: "自动检测", theme: "主题", themeSystem: "跟随系统", themeLight: "浅色", themeDark: "深色",
       openSidebar: "打开侧边栏", collapseSidebar: "收起侧边栏", expandSidebar: "展开侧边栏",
       hero: "告诉我你遇到的问题！",
       add: "添加", upload: "添加文件", uploadSub: "现可上传照片，文件即将推出", docSoon: "文件上传功能即将推出。",
@@ -161,7 +161,7 @@
     ta: {
       title: "TownhallGPT",
       new: "புதியது", search: "தேடு", reports: "என் புகார்கள்", agency: "இதை யார் கையாள்வார்?",
-      recents: "சமீபத்திய அரட்டைகள்", language: "மொழி", auto: "தானாகக் கண்டறி",
+      recents: "சமீபத்திய அரட்டைகள்", language: "மொழி", auto: "தானாகக் கண்டறி", theme: "தீம்", themeSystem: "கணினி அமைப்பு", themeLight: "வெளிர்", themeDark: "இருண்ட",
       openSidebar: "பக்கப்பட்டியைத் திற", collapseSidebar: "பக்கப்பட்டியைச் சுருக்கு", expandSidebar: "பக்கப்பட்டியை விரி",
       hero: "உங்கள் பிரச்சினையைச் சொல்லுங்கள்!",
       add: "சேர்", upload: "கோப்புகளைச் சேர்", uploadSub: "இப்போது படங்கள், ஆவணங்கள் விரைவில்", docSoon: "ஆவணப் பதிவேற்றம் விரைவில் வருகிறது.",
