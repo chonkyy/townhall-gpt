@@ -1767,6 +1767,8 @@ a.contact-tile:active { transform: scale(.97); transition-duration: .1s; }
     left: 12px; right: 12px; top: auto; bottom: calc(12px + env(safe-area-inset-bottom));
     width: auto; transform: none !important;
   }
+  /* the spotlight is near the bottom (composer, + / mic / voice): show the sheet at the top instead */
+  .tour.sheet-top .tour-card { top: calc(12px + env(safe-area-inset-top)); bottom: auto; }
 }
 @media (prefers-reduced-motion: reduce) {
   .tour { transition: none; }

@@ -202,10 +202,19 @@ function place() {
   const cf = cardFrom ?? { x: cx, y: cy };
   cardNow = { x: mix(cf.x, cx, k), y: mix(cf.y, cy, k) };
 
+  // Phones: the card is a full-width sheet pinned to the bottom (CSS). The composer, + and mic/voice buttons live at
+  // the bottom too, so pin the sheet to the top whenever the bottom sheet would cover the spotlight.
+  let sheetTop = false;
+  if (mobile && els.length) {
+    const below = vh - target.b - GAP - m, above = target.t - GAP - m;
+    sheetTop = below < ch && above > below;
+  }
+
   const h = holeNow;
-  const key = [h.l, h.t, h.r, h.b, cardNow.x, cardNow.y, els.length, mobile].map((v) => Math.round(Number(v))).join(",");
+  const key = [h.l, h.t, h.r, h.b, cardNow.x, cardNow.y, els.length, mobile, sheetTop].map((v) => Math.round(Number(v))).join(",");
   if (key === lastWrite) return;
   lastWrite = key;
+  root.classList.toggle("sheet-top", sheetTop);
   hole.classList.toggle("none", !els.length);
   hole.style.transform = `translate3d(${h.l}px, ${h.t}px, 0)`;
   hole.style.width = `${Math.max(0, h.r - h.l)}px`;
