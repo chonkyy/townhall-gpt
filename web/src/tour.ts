@@ -47,7 +47,6 @@ let root: HTMLElement | null = null;
 let steps: Step[] = [];
 let idx = 0;
 let raf = 0;
-let lastRect = "";
 let savedSidebar: SidebarState | null = null;
 let returnFocus: HTMLElement | null = null;
 
@@ -83,7 +82,7 @@ function finish() {
   document.removeEventListener("keydown", onKey, true);
   const el = root;
   root = null;
-  lastRect = "";
+  holeNow = holeFrom = null; cardNow = cardFrom = null; lastWrite = "";
   el.classList.remove("in");
   el.classList.add("out");
   setTimeout(() => el.remove(), matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 260);
@@ -140,9 +139,27 @@ function render() {
     `<button type="button" class="tour-btn primary" data-tour="next">${esc(tr(last ? "tourDone" : "tourNext"))}</button>` +
     `</div>`;
   root.classList.toggle("centered", !s.targets);
-  lastRect = "";
+  beginMove();
   place();
   card.querySelector<HTMLElement>('[data-tour="next"]')?.focus({ preventScroll: true });
+}
+
+// Movement is driven from here, not by CSS transitions: on a step change the spotlight and the card ease from where
+// they are to the target's *live* position, read every frame. A target that is itself moving (the sidebar sliding
+// open on the Recent Reports step, a resize) is followed exactly, with no transition restarting on every frame.
+type Box = { l: number; t: number; r: number; b: number };
+const DUR = 420;
+const ease = (p: number) => 1 - Math.pow(1 - p, 3);
+const mix = (a: number, b: number, k: number) => a + (b - a) * k;
+let holeNow: Box | null = null, holeFrom: Box | null = null;
+let cardNow: { x: number; y: number } | null = null, cardFrom: { x: number; y: number } | null = null;
+let animStart = 0;
+let lastWrite = "";
+
+function beginMove() {
+  holeFrom = holeNow;
+  cardFrom = cardNow;
+  animStart = performance.now();
 }
 
 // Spotlight = union of the step's targets, padded. Card goes below it, else above, else beside it, kept on screen.
@@ -152,35 +169,49 @@ function place() {
   const hole = root.querySelector<HTMLElement>(".tour-hole")!;
   const card = root.querySelector<HTMLElement>(".tour-card")!;
   const els = targetsOf(s);
-  const vw = innerWidth, vh = innerHeight;
+  const vw = innerWidth, vh = innerHeight, m = 12;
+  const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const mobile = isMobile();
 
-  if (!els.length) {
-    const key = `c${vw}x${vh}`;
-    if (key === lastRect) return;
-    lastRect = key;
-    Object.assign(hole.style, { left: `${vw / 2}px`, top: `${vh / 2}px`, width: "0px", height: "0px" });
-    hole.classList.add("none");
-    card.style.left = card.style.top = "";
-    return;
+  // Where things should end up (all reads first, then writes)
+  let target: Box;
+  if (els.length) {
+    const rs = els.map((e) => e.getBoundingClientRect());
+    target = {
+      l: Math.min(...rs.map((r) => r.left)) - PAD, t: Math.min(...rs.map((r) => r.top)) - PAD,
+      r: Math.max(...rs.map((x) => x.right)) + PAD, b: Math.max(...rs.map((x) => x.bottom)) + PAD,
+    };
+  } else target = { l: vw / 2, t: vh / 2, r: vw / 2, b: vh / 2 };
+  const cw = card.offsetWidth, ch = card.offsetHeight;
+  let cx: number, cy: number;
+  if (!els.length) { cx = (vw - cw) / 2; cy = (vh - ch) / 2; }
+  else {
+    const { l, t, r, b } = target;
+    if (b + GAP + ch <= vh - m) { cy = b + GAP; cx = (l + r) / 2 - cw / 2; }
+    else if (t - GAP - ch >= m) { cy = t - GAP - ch; cx = (l + r) / 2 - cw / 2; }
+    else if (r + GAP + cw <= vw - m) { cx = r + GAP; cy = (t + b) / 2 - ch / 2; }
+    else { cx = l - GAP - cw; cy = (t + b) / 2 - ch / 2; }
   }
-  const rs = els.map((e) => e.getBoundingClientRect());
-  const l = Math.min(...rs.map((r) => r.left)) - PAD, t = Math.min(...rs.map((r) => r.top)) - PAD;
-  const r = Math.max(...rs.map((x) => x.right)) + PAD, b = Math.max(...rs.map((x) => x.bottom)) + PAD;
-  const key = [l, t, r, b, vw, vh].map(Math.round).join(",");
-  if (key === lastRect) return;
-  lastRect = key;
-  hole.classList.remove("none");
-  Object.assign(hole.style, { left: `${l}px`, top: `${t}px`, width: `${r - l}px`, height: `${b - t}px` });
+  cx = Math.max(m, Math.min(cx, vw - cw - m));
+  cy = Math.max(m, Math.min(cy, vh - ch - m));
 
-  if (isMobile()) { card.style.left = card.style.top = ""; return; } // bottom sheet (CSS)
-  const cw = card.offsetWidth, ch = card.offsetHeight, m = 12;
-  let x: number, y: number;
-  if (b + GAP + ch <= vh - m) { y = b + GAP; x = (l + r) / 2 - cw / 2; }
-  else if (t - GAP - ch >= m) { y = t - GAP - ch; x = (l + r) / 2 - cw / 2; }
-  else if (r + GAP + cw <= vw - m) { x = r + GAP; y = (t + b) / 2 - ch / 2; }
-  else { x = l - GAP - cw; y = (t + b) / 2 - ch / 2; }
-  card.style.left = `${Math.round(Math.max(m, Math.min(x, vw - cw - m)))}px`;
-  card.style.top = `${Math.round(Math.max(m, Math.min(y, vh - ch - m)))}px`;
+  // Ease from the previous step's position toward the live target
+  const k = reduce || !holeFrom ? 1 : ease(Math.min(1, (performance.now() - animStart) / DUR));
+  const f = holeFrom ?? target;
+  holeNow = { l: mix(f.l, target.l, k), t: mix(f.t, target.t, k), r: mix(f.r, target.r, k), b: mix(f.b, target.b, k) };
+  const cf = cardFrom ?? { x: cx, y: cy };
+  cardNow = { x: mix(cf.x, cx, k), y: mix(cf.y, cy, k) };
+
+  const h = holeNow;
+  const key = [h.l, h.t, h.r, h.b, cardNow.x, cardNow.y, els.length, mobile].map((v) => Math.round(Number(v))).join(",");
+  if (key === lastWrite) return;
+  lastWrite = key;
+  hole.classList.toggle("none", !els.length);
+  hole.style.transform = `translate3d(${h.l}px, ${h.t}px, 0)`;
+  hole.style.width = `${Math.max(0, h.r - h.l)}px`;
+  hole.style.height = `${Math.max(0, h.b - h.t)}px`;
+  if (mobile) card.style.transform = ""; // bottom sheet (CSS)
+  else card.style.transform = `translate3d(${Math.round(cardNow.x)}px, ${Math.round(cardNow.y)}px, 0)`;
 }
 
 function track() {

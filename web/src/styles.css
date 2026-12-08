@@ -1724,10 +1724,8 @@ a.contact-tile:active { transform: scale(.97); transition-duration: .1s; }
 .tour.in { opacity: 1; }
 .tour.out { opacity: 0; pointer-events: none; }
 .tour-hole {
-  position: fixed; border-radius: 18px; pointer-events: none;
+  position: fixed; left: 0; top: 0; border-radius: 18px; pointer-events: none; will-change: transform;
   box-shadow: 0 0 0 2px var(--accent), 0 0 24px 4px rgba(63, 111, 240, .45), 0 0 0 200vmax rgba(0, 0, 0, .62);
-  transition: left .42s var(--spring, cubic-bezier(.2, .8, .2, 1)), top .42s var(--spring, cubic-bezier(.2, .8, .2, 1)),
-    width .42s var(--spring, cubic-bezier(.2, .8, .2, 1)), height .42s var(--spring, cubic-bezier(.2, .8, .2, 1));
 }
 .tour-hole.none { box-shadow: 0 0 0 200vmax rgba(0, 0, 0, .62); }
 .tour-card {
@@ -1736,10 +1734,9 @@ a.contact-tile:active { transform: scale(.97); transition-duration: .1s; }
   background: var(--glass-fill), var(--glass-float);
   -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur);
   box-shadow: var(--glass-edge), 0 18px 48px rgba(0, 0, 0, .45);
-  transition: left .42s var(--spring, cubic-bezier(.2, .8, .2, 1)), top .42s var(--spring, cubic-bezier(.2, .8, .2, 1));
-  outline: none;
+  left: 0; top: 0; will-change: transform; outline: none;
 }
-.tour.centered .tour-card { left: 50% !important; top: 50% !important; transform: translate(-50%, -50%); width: min(420px, calc(100vw - 24px)); }
+.tour.centered .tour-card { width: min(420px, calc(100vw - 24px)); }
 .tour-count { font-size: 12px; color: var(--dim); letter-spacing: .02em; margin-bottom: 6px; }
 .tour-title { margin: 0 0 6px; font-size: 18px; font-weight: 600; line-height: 1.3; color: var(--white, var(--text)); }
 .tour-body { margin: 0; font-size: 14px; line-height: 1.6; color: var(--text); }
@@ -1767,12 +1764,12 @@ a.contact-tile:active { transform: scale(.97); transition-duration: .1s; }
 [data-theme="light"] .tour-card { box-shadow: var(--glass-edge), 0 18px 48px rgba(30, 40, 80, .2); }
 @media (max-width: 800px) {
   .tour-card, .tour.centered .tour-card {
-    left: 12px !important; right: 12px; top: auto !important; bottom: calc(12px + env(safe-area-inset-bottom));
-    width: auto; transform: none; transition: none;
+    left: 12px; right: 12px; top: auto; bottom: calc(12px + env(safe-area-inset-bottom));
+    width: auto; transform: none !important;
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .tour, .tour-hole, .tour-card { transition: none; }
+  .tour { transition: none; }
 }
 @media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
   .tour-card { -webkit-backdrop-filter: none; backdrop-filter: none; background: var(--modal, var(--panel)); }
