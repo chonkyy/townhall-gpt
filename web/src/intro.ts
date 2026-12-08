@@ -58,6 +58,7 @@ function leave(intro: HTMLElement, app: Element | null) {
   const done = () => {
     intro.remove(); // also removes the intro orb, which frees its WebGL context
     app?.removeAttribute("aria-hidden");
+    window.dispatchEvent(new Event("thgpt:intro-done")); // tour.ts may start the first-visit tour
   };
   app?.removeAttribute("aria-hidden");
 

@@ -28,5 +28,15 @@ if (location.pathname.startsWith("/respond/")) {
     .then(showIntroNote) // the disclaimer under the intro orb, in the saved language
     // @ts-ignore plain JS module, imported for its side effects
     .then(() => import("./legacy/app.js"));
+  // First visit: the onboarding tour starts once the intro has gone, on the plain home screen only (not a track link
+  // or a restored chat). The "?" button in the top tools replays it.
+  const tour = appReady.then(() => import("./tour"));
+  addEventListener("thgpt:intro-done", () => {
+    tour.then((t) => {
+      const home = document.getElementById("view-home");
+      const fresh = location.pathname === "/" && home && !home.hidden && !document.getElementById("thread")?.children.length;
+      if (fresh && !t.tourDone()) setTimeout(t.startTour, 400);
+    }, () => undefined);
+  }, { once: true });
   startIntro(appReady); // compulsory intro / loading screen until everything above (and fonts, images, orb) is ready
 }

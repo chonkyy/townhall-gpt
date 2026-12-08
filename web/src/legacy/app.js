@@ -1728,6 +1728,17 @@
   document.addEventListener("keydown", (e) => {
     if (e.key === "Escape" && isMobile() && sidebar.classList.contains("open")) sidebar.classList.remove("open");
   });
+  // Hooks for the onboarding tour (web/src/tour.ts): open the sidebar for a step, then put it back as it was
+  window.THApp = {
+    revealSidebar,
+    sidebarState: () => ({ collapsed: sidebar.classList.contains("collapsed"), open: sidebar.classList.contains("open") }),
+    restoreSidebar: (st) => {
+      if (isMobile()) sidebar.classList.toggle("open", st.open);
+      else if (sidebar.classList.contains("collapsed") !== st.collapsed) setCollapsed(st.collapsed);
+    },
+    showHome: () => { if ($("view-home").hidden) show("home"); },
+  };
+  $("tourBtn").addEventListener("click", () => { if (window.THTour) window.THTour.start(); });
   $("sideToggle").addEventListener("click", () => {
     if (isMobile()) sidebar.classList.remove("open");
     else setCollapsed(!sidebar.classList.contains("collapsed"));

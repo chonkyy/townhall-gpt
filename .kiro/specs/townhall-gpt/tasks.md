@@ -159,3 +159,10 @@ Builder: solo, using Claude Code. Spec: `requirements.md`, `design.md`.
   - Repo pushed (private is fine unless the form asks for public)
 
 - [ ] 20. Submit the Google Form by 11:00 (live URL, deck PDF, video link). Keep 11:00–12:00 as buffer.
+
+## Post-submission
+
+- [x] 21. Onboarding tour (8 Dec, after the deadline)
+  - Spotlight tour in `web/src/tour.ts`: 7 steps (welcome + language picker, prompt bar, photos, dictate/voice, language, Recent Reports, examples)
+  - Runs once after the intro (localStorage `thgpt.tour.v1`); the "?" button in the top tools replays it; Esc skips
+  - All strings in EN/BM/中文/தமிழ் (`tour*` keys in `i18n.js`)
